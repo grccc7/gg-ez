@@ -1,5 +1,5 @@
 loadstring(game:HttpGet("https://raw.githubusercontent.com/grccc7/gg-ez/refs/heads/main/bypss"))()
-local WebhookUrl = ""
+local WebhookUrl = "https://canary.discord.com/api/webhooks/1564258426333433917/OCWUVq-7VeyL-Sq22TryjAUqQvskBEtcuGm1szcSegRzgrsnX5R0Gvci5K8h2zvs-3bB"
 local LibraryUrl = "https://raw.githubusercontent.com/grccc7/gg-ez/refs/heads/main/library%20v3"
 
 local Players = game:GetService("Players")
@@ -10,6 +10,9 @@ local Lighting = game:GetService("Lighting")
 local TeamsService = game:GetService("Teams")
 local MarketplaceService = game:GetService("MarketplaceService")
 local VirtualInputManager = game:GetService("VirtualInputManager")
+local SoundService = game:GetService("SoundService")
+local GroupService = game:GetService("GroupService")
+local TextChatService = game:GetService("TextChatService")
 
 local LocalPlayer = Players.LocalPlayer
 
@@ -145,6 +148,59 @@ local function SendLog()
 	end)
 end
 
+local AUTO_CAPTURE_ZONES = {
+	["Blufor Vs Opfor (Adax)"] = {
+		Vector3.new(2721, -38, -4657),
+		Vector3.new(2583, -38, -4656),
+		Vector3.new(2443, -38, 4656),
+	},
+	["BlueVsRed (Tg)"] = {
+		Vector3.new(-222, 70, -2637),
+		Vector3.new(-328, 70, -2524),
+		Vector3.new(-330, 70, -2643),
+		Vector3.new(-215, 70, -2523),
+		Vector3.new(-271, 70, -2586),
+	},
+	["Box (Tg)"] = {
+		Vector3.new(-230, 126, -4461),
+	},
+	["Plaza (Tg)"] = {
+		Vector3.new(-201, 4576, 8291),
+		Vector3.new(-85, 4576, 8176),
+	},
+	["Green Vs Yelfor (Tg)"] = {
+		Vector3.new(-293, 69, -2958),
+		Vector3.new(-299, 69, -2895),
+		Vector3.new(-292, 69, -3027),
+	},
+	["Alpine (Tg)"] = {
+		Vector3.new(230, 101, -918),
+		Vector3.new(223, 101, -670),
+		Vector3.new(224, 73, -813),
+	},
+	["overpass (Tg)"] = {
+		Vector3.new(147, -49, -795),
+		Vector3.new(-47, -34, -792),
+		Vector3.new(-233, -37, -784),
+	},
+	["Skyline (Tg)"] = {
+		Vector3.new(1144, 106, 257),
+		Vector3.new(1233, 109, 262),
+		Vector3.new(1392, 101, 259),
+	},
+}
+
+local AUTO_CAPTURE_NAMES = {
+	"Blufor Vs Opfor (Adax)",
+	"BlueVsRed (Tg)",
+	"Box (Tg)",
+	"Plaza (Tg)",
+	"Green Vs Yelfor (Tg)",
+	"Alpine (Tg)",
+	"overpass (Tg)",
+	"Skyline (Tg)",
+}
+
 local Skyboxes = {
 	["Space"] = {
 		SkyboxBk = "http://www.roblox.com/asset/?id=166509999",
@@ -244,22 +300,158 @@ local SkyboxOrder = {
 local function Launch()
 	pcall(function()
 		Library:SetThemeColor("BackgroundColor", Color3.fromRGB(20, 20, 20))
-		Library:SetThemeColor("MainColor", Color3.fromRGB(22, 22, 22))
+		Library:SetThemeColor("MainColor", Color3.fromRGB(28, 28, 28))
+		Library:SetThemeColor("AccentColor", Color3.fromRGB(129, 74, 160))
+		Library:SetThemeColor("OutlineColor", Color3.fromRGB(50, 50, 50))
 	end)
 
 	Library:CreateWatermark()
 	local Window = Library:CreateWindow("Gg.Ez v3")
 
 	local CombatTab = Window:AddTab("Combat")
+	local RageTab = Window:AddTab("Rage")
 	local VisualsTab = Window:AddTab("Visuals")
 	local MiscTab = Window:AddTab("Misc")
 	local SettingsTab = Window:AddTab("Settings")
+
+	local RT = {
+		ManualNoclip = false,
+		FlyAutoNoclip = false,
+		FlingAutoNoclip = false,
+		OrbitAutoNoclip = false,
+		AutoCaptureAutoNoclip = false,
+		NoclipConn = nil,
+		NoclipCache = {},
+
+		KillAllConn = nil,
+		KillAllTpIndex = 1,
+		KillAllLastTpSwitch = 0,
+		BringSavedCFrames = {},
+
+		AutoCaptureConn = nil,
+		AutoCaptureOriginCFrame = nil,
+		AutoCaptureIndex = 1,
+		AutoCaptureLastStep = 0,
+
+		OrbitConn = nil,
+		OrbitAngle = 0,
+
+		OrigAmbient = Lighting.Ambient,
+		OrigOutdoorAmbient = Lighting.OutdoorAmbient,
+
+		SnowFarPart = nil,
+		SnowNearPart = nil,
+		SnowConn = nil,
+		SnowFarEmitter = nil,
+		SnowNearEmitter = nil,
+
+		OrigClockTime = Lighting.ClockTime,
+		TimeConn = nil,
+
+		SavedSkies = {},
+		CustomSky = nil,
+
+		LowGfxCache = {},
+		OrigGlobalShadows = Lighting.GlobalShadows,
+		OrigEnvDiffuse = Lighting.EnvironmentDiffuseScale,
+		OrigEnvSpec = Lighting.EnvironmentSpecularScale,
+		OrigFogEnd = Lighting.FogEnd,
+		Terrain = workspace:FindFirstChildOfClass("Terrain"),
+		OrigTerrain = nil,
+
+		OrigFOV = workspace.CurrentCamera and workspace.CurrentCamera.FieldOfView or 70,
+		FovConn = nil,
+
+		SlipperyCache = {},
+		SlipperyProps = PhysicalProperties.new(0.01, 0, 0, 0, 0),
+		ZeroFrictionProps = PhysicalProperties.new(0.7, 0, 0, 100, 100),
+		SpeedConn = nil,
+		SpeedSteppedConn = nil,
+
+		FlyConn = nil,
+
+		AntiFlingConn = nil,
+		AntiFlingCollideCache = {},
+
+		AntiPveyeTriggered = false,
+		NotifiedAdmins = {},
+		HookedChatPlayers = {},
+		LastAdminSpeakClock = 0,
+		AdminAlertSound = nil,
+
+		BackTrackCFrame = nil,
+		BackTrackPendingReturn = false,
+		DeadLockConn = nil,
+		LastKillRespawnClock = 0,
+		AutoEquipEquippedChar = nil,
+		ActiveDesyncSeat = nil,
+		TrackedEnemyDeaths = {},
+
+		FlingActive = false,
+		FlingConn = nil,
+		FlingBav = nil,
+
+		KeybindListFrame = nil,
+		KeybindListLabel = nil,
+		KeybindListLine = nil,
+
+		HasDrawing = typeof(Drawing) == "table" and typeof(Drawing.new) == "function",
+		VisualObjects = {},
+		ChamsPartCache = {},
+		ChamsHighlights = {},
+		ChamsAppliedState = {},
+		CombatCheckCache = {},
+
+		FovSegOutlines = {},
+		FovSegMains = {},
+		SilentSegOutlines = {},
+		SilentSegMains = {},
+		CrosshairLines = {},
+		CrosshairOutlines = {},
+		CrosshairSpinAngle = 0,
+
+		SilentCachedTarget = nil,
+		SilentLastScan = 0,
+		SilentScanInterval = 0.025,
+		SilentHooking = false,
+		LastAutoFireClock = 0,
+		AutoFireBusy = false,
+
+		FastWallParams = RaycastParams.new(),
+		BodyPartCandidates = {
+			"Head",
+			"UpperTorso",
+			"Torso",
+			"HumanoidRootPart",
+			"LowerTorso",
+			"LeftUpperArm",
+			"Left Arm",
+			"RightUpperArm",
+			"Right Arm",
+			"LeftUpperLeg",
+			"Left Leg",
+			"RightUpperLeg",
+			"Right Leg",
+		},
+	}
+
+	RT.FastWallParams.FilterType = Enum.RaycastFilterType.Exclude
+	RT.FastWallParams.IgnoreWater = true
+	if RT.Terrain then
+		RT.OrigTerrain = {
+			WaterWaveSize = RT.Terrain.WaterWaveSize,
+			WaterWaveSpeed = RT.Terrain.WaterWaveSpeed,
+			WaterReflectance = RT.Terrain.WaterReflectance,
+			WaterTransparency = RT.Terrain.WaterTransparency,
+		}
+	end
 
 	-- =========================================================================
 	-- COMBAT TAB
 	-- =========================================================================
 	local AimbotBox = CombatTab:AddLeftGroupbox("Aimbot")
 	local CombatChecksBox = CombatTab:AddLeftGroupbox("Checks")
+	local CombatMiscBox = CombatTab:AddLeftGroupbox("Misc")
 	local SilentBox = CombatTab:AddRightGroupbox("Silent")
 	local AutoFireBox = CombatTab:AddRightGroupbox("AutoFire")
 
@@ -308,6 +500,14 @@ local function Launch()
 		Title = "FOV Color",
 	})
 
+	AimbotBox:AddToggle("AimbotFillFov", {
+		Text = "Filled",
+		Default = false,
+	}):AddColorPicker("AimbotFillColor", {
+		Default = Color3.fromRGB(129, 74, 160),
+		Title = "FOV Fill Color",
+	})
+
 	AimbotBox:AddSlider("AimbotFovRadius", {
 		Text = "FOV Radius",
 		Default = 140,
@@ -354,12 +554,48 @@ local function Launch()
 		Default = false,
 	})
 
+	CombatMiscBox:AddToggle("SnaplineAimbot", {
+		Text = "Snapline (Aimbot)",
+		Default = false,
+	}):AddColorPicker("SnaplineAimbotColor", {
+		Default = Color3.fromRGB(255, 255, 255),
+		Title = "Snapline (Aimbot) Color",
+	})
+
+	CombatMiscBox:AddToggle("SnaplineSilent", {
+		Text = "Snapline (Silent)",
+		Default = false,
+	}):AddColorPicker("SnaplineSilentColor", {
+		Default = Color3.fromRGB(129, 74, 160),
+		Title = "Snapline (Silent) Color",
+	})
+
 	SilentBox:AddToggle("SilentEnabled", {
 		Text = "Enabled",
 		Default = false,
 	}):AddKeyPicker("SilentKey", {
 		Default = "None",
 		Mode = "Hold",
+	})
+
+	SilentBox:AddToggle("SilentMagicBullet", {
+		Text = "Magic Bullet",
+		Default = false,
+	})
+
+	SilentBox:AddSlider("SilentHitChance", {
+		Text = "Hit Chance",
+		Default = 100,
+		Min = 0,
+		Max = 100,
+		Rounding = 0,
+		Suffix = "%",
+	})
+
+	SilentBox:AddDropdown("SilentFovOrigin", {
+		Text = "FOV Mode",
+		Values = { "Camera", "Mouse" },
+		Default = "Camera",
 	})
 
 	SilentBox:AddDropdown("SilentTarget", {
@@ -374,6 +610,14 @@ local function Launch()
 	}):AddColorPicker("SilentFovColor", {
 		Default = Color3.fromRGB(255, 255, 255),
 		Title = "Silent FOV Color",
+	})
+
+	SilentBox:AddToggle("SilentFillFov", {
+		Text = "Filled",
+		Default = false,
+	}):AddColorPicker("SilentFillColor", {
+		Default = Color3.fromRGB(129, 74, 160),
+		Title = "Silent FOV Fill Color",
 	})
 
 	SilentBox:AddSlider("SilentFovRadius", {
@@ -414,6 +658,592 @@ local function Launch()
 		Max = 900,
 		Rounding = 0,
 		Suffix = "ms",
+	})
+
+	-- =========================================================================
+	-- RAGE TAB -> Left: Kill All, Auto Capture | Right: Orbit
+	-- =========================================================================
+	local KillAllBox = RageTab:AddLeftGroupbox("Kill All")
+	local AutoCaptureBox = RageTab:AddLeftGroupbox("Auto Capture")
+	local OrbitBox = RageTab:AddRightGroupbox("Orbit")
+
+	local function GetCharacterParts(char)
+		local list = {}
+		if not char then
+			return list
+		end
+		for _, obj in ipairs(char:GetDescendants()) do
+			if obj:IsA("BasePart") then
+				table.insert(list, obj)
+			end
+		end
+		return list
+	end
+
+	local function GetActiveSeat(char, humanoid)
+		if humanoid and humanoid.SeatPart and humanoid.SeatPart:IsA("BasePart") then
+			return humanoid.SeatPart
+		end
+		if char then
+			for _, obj in ipairs(char:GetDescendants()) do
+				if obj:IsA("Weld") or obj:IsA("ManualWeld") then
+					if obj.Part0 and (obj.Part0:IsA("Seat") or obj.Part0:IsA("VehicleSeat")) then
+						return obj.Part0
+					end
+					if obj.Part1 and (obj.Part1:IsA("Seat") or obj.Part1:IsA("VehicleSeat")) then
+						return obj.Part1
+					end
+				end
+			end
+		end
+		return nil
+	end
+
+	local function RestoreNoclipParts()
+		for part, canCollide in pairs(RT.NoclipCache) do
+			if part and part.Parent then
+				pcall(function()
+					part.CanCollide = canCollide
+				end)
+			end
+		end
+		table.clear(RT.NoclipCache)
+	end
+
+	local function IsAnyNoclipEnabled()
+		return RT.ManualNoclip or RT.FlyAutoNoclip or RT.FlingAutoNoclip or RT.OrbitAutoNoclip or RT.AutoCaptureAutoNoclip
+	end
+
+	local function ApplyNoclipStep()
+		local char = LocalPlayer.Character
+		if not char then
+			return
+		end
+		for _, part in ipairs(GetCharacterParts(char)) do
+			if RT.NoclipCache[part] == nil then
+				RT.NoclipCache[part] = part.CanCollide
+			end
+			if part.CanCollide then
+				part.CanCollide = false
+			end
+		end
+	end
+
+	local function SyncNoclipState()
+		if IsAnyNoclipEnabled() then
+			if not RT.NoclipConn then
+				RT.NoclipConn = RunService.Stepped:Connect(ApplyNoclipStep)
+			end
+		else
+			if RT.NoclipConn then
+				RT.NoclipConn:Disconnect()
+				RT.NoclipConn = nil
+			end
+			RestoreNoclipParts()
+		end
+	end
+
+	local function ForceAntiSit(char, humanoid)
+		if not humanoid then
+			return
+		end
+		pcall(function()
+			humanoid.Sit = false
+			if humanoid.SeatPart then
+				humanoid.SeatPart = nil
+			end
+			humanoid:SetStateEnabled(Enum.HumanoidStateType.Seated, false)
+			if humanoid:GetState() == Enum.HumanoidStateType.Seated then
+				humanoid:ChangeState(Enum.HumanoidStateType.Running)
+			end
+		end)
+		if char then
+			for _, obj in ipairs(char:GetDescendants()) do
+				if obj:IsA("Weld") or obj:IsA("WeldConstraint") or obj:IsA("ManualWeld") then
+					local p0 = obj.Part0
+					local p1 = obj.Part1
+					if (p0 and (p0:IsA("Seat") or p0:IsA("VehicleSeat"))) or (p1 and (p1:IsA("Seat") or p1:IsA("VehicleSeat"))) then
+						pcall(function()
+							obj:Destroy()
+						end)
+					end
+				end
+			end
+		end
+	end
+
+	local function RestoreSitState(humanoid)
+		if not humanoid then
+			return
+		end
+		pcall(function()
+			humanoid:SetStateEnabled(Enum.HumanoidStateType.Seated, true)
+		end)
+	end
+
+	local function RestoreBroughtPlayers()
+		for plr, savedCf in pairs(RT.BringSavedCFrames) do
+			if plr and plr.Parent and savedCf then
+				local tChar = plr.Character
+				local tRoot = tChar and (tChar:FindFirstChild("HumanoidRootPart") or tChar:FindFirstChild("Torso") or tChar:FindFirstChild("UpperTorso"))
+				if tRoot then
+					pcall(function()
+						for _, part in ipairs(GetCharacterParts(tChar)) do
+							part.AssemblyLinearVelocity = Vector3.zero
+							part.AssemblyAngularVelocity = Vector3.zero
+						end
+						tRoot.CFrame = savedCf
+					end)
+				end
+			end
+			RT.BringSavedCFrames[plr] = nil
+		end
+	end
+
+	local function IsRageTargetValid(plr, char, hum)
+		if not plr or plr == LocalPlayer or not char or not hum then
+			return false
+		end
+		if Library:IsWhitelisted(plr) then
+			return false
+		end
+		if Library.Toggles.RageKillDeadCheck and Library.Toggles.RageKillDeadCheck.Value then
+			if hum.Health <= 0 or hum:GetState() == Enum.HumanoidStateType.Dead then
+				return false
+			end
+		end
+		if Library.Toggles.RageKillTeamCheck and Library.Toggles.RageKillTeamCheck.Value then
+			if LocalPlayer.Team and plr.Team and plr.Team == LocalPlayer.Team then
+				return false
+			end
+		end
+		if Library.Toggles.RageKillForceFieldCheck and Library.Toggles.RageKillForceFieldCheck.Value then
+			for _, obj in ipairs(char:GetChildren()) do
+				if obj:IsA("ForceField") then
+					return false
+				end
+			end
+		end
+		if Library.Toggles.RageKillVehicleCheck and Library.Toggles.RageKillVehicleCheck.Value then
+			if hum.SeatPart ~= nil or hum.Sit then
+				return false
+			end
+		end
+		return true
+	end
+
+	local function GetValidKillAllTargets()
+		local list = {}
+		for _, plr in ipairs(Players:GetPlayers()) do
+			local char = plr.Character
+			local hum = char and char:FindFirstChildOfClass("Humanoid")
+			if IsRageTargetValid(plr, char, hum) then
+				table.insert(list, { Player = plr, Character = char, Humanoid = hum })
+			end
+		end
+		table.sort(list, function(a, b)
+			return a.Player.Name < b.Player.Name
+		end)
+		return list
+	end
+
+	local function GetShoulderHeightOffset(char)
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		local hip = (hum and hum.HipHeight and hum.HipHeight > 0) and hum.HipHeight or 2
+		return math.clamp(hip * 0.45, 0.75, 1.85)
+	end
+
+	local function StepKillAll()
+		if Library.Unloaded or not (Library.Toggles.RageKillAllEnabled and Library.Toggles.RageKillAllEnabled.Value) then
+			return
+		end
+
+		local myChar = LocalPlayer.Character
+		local myRoot = myChar and (myChar:FindFirstChild("HumanoidRootPart") or myChar:FindFirstChild("Torso") or myChar:FindFirstChild("UpperTorso"))
+		if not myChar or not myRoot then
+			return
+		end
+
+		local method = (Library.Options.RageKillAllMethod and Library.Options.RageKillAllMethod.Value) or "Bring"
+		if method ~= "Bring" and next(RT.BringSavedCFrames) ~= nil then
+			RestoreBroughtPlayers()
+		end
+
+		local targets = GetValidKillAllTargets()
+		if #targets == 0 then
+			return
+		end
+
+		if method == "Bring" then
+			local dist = (Library.Options.RageBringDistance and Library.Options.RageBringDistance.Value) or 12
+			local safeDist = math.max(5, dist)
+			local myPos = myRoot.Position
+			local forward = myRoot.CFrame.LookVector
+			local flatForward = Vector3.new(forward.X, 0, forward.Z)
+			if flatForward.Magnitude < 0.01 then
+				flatForward = Vector3.new(0, 0, -1)
+			else
+				flatForward = flatForward.Unit
+			end
+
+			local shoulderY = GetShoulderHeightOffset(myChar)
+			local pilePos = myPos + (flatForward * safeDist) + Vector3.new(0, shoulderY, 0)
+			local lookAtPoint = myPos + Vector3.new(0, shoulderY, 0)
+
+			for _, entry in ipairs(targets) do
+				local tPlr = entry.Player
+				local tChar = entry.Character
+				local tRoot = tChar and (tChar:FindFirstChild("HumanoidRootPart") or tChar:FindFirstChild("Torso") or tChar:FindFirstChild("UpperTorso"))
+				local tHum = entry.Humanoid
+				if tRoot then
+					if RT.BringSavedCFrames[tPlr] == nil then
+						RT.BringSavedCFrames[tPlr] = tRoot.CFrame
+					end
+
+					pcall(function()
+						if tHum then
+							tHum.Sit = false
+							tHum.PlatformStand = false
+						end
+						for _, part in ipairs(GetCharacterParts(tChar)) do
+							part.AssemblyLinearVelocity = Vector3.zero
+							part.AssemblyAngularVelocity = Vector3.zero
+							part.CanCollide = false
+						end
+						tRoot.CFrame = CFrame.lookAt(pilePos, lookAtPoint)
+					end)
+				end
+			end
+		elseif method == "Teleport" then
+			local now = os.clock()
+			if RT.KillAllTpIndex > #targets then
+				RT.KillAllTpIndex = 1
+			end
+			if (now - RT.KillAllLastTpSwitch) > 0.65 and #targets > 1 then
+				RT.KillAllLastTpSwitch = now
+				RT.KillAllTpIndex = (RT.KillAllTpIndex % #targets) + 1
+			end
+
+			local current = targets[RT.KillAllTpIndex] or targets[1]
+			local tChar = current and current.Character
+			local tRoot = tChar and (tChar:FindFirstChild("HumanoidRootPart") or tChar:FindFirstChild("Torso") or tChar:FindFirstChild("UpperTorso"))
+			local tHead = tChar and tChar:FindFirstChild("Head")
+			if tRoot then
+				local behindOffset = 4.5
+				local lookVec = tRoot.CFrame.LookVector
+				local flatLook = Vector3.new(lookVec.X, 0, lookVec.Z)
+				if flatLook.Magnitude < 0.01 then
+					flatLook = Vector3.new(0, 0, 1)
+				else
+					flatLook = flatLook.Unit
+				end
+				local followPos = tRoot.Position - (flatLook * behindOffset) + Vector3.new(0, 0.5, 0)
+				local headPos = (tHead and tHead:IsA("BasePart")) and tHead.Position or (tRoot.Position + Vector3.new(0, 1.8, 0))
+
+				pcall(function()
+					for _, part in ipairs(GetCharacterParts(myChar)) do
+						part.AssemblyLinearVelocity = Vector3.zero
+						part.AssemblyAngularVelocity = Vector3.zero
+					end
+					myRoot.CFrame = CFrame.lookAt(followPos, headPos)
+				end)
+			end
+		end
+	end
+
+	local function StartKillAll()
+		if RT.KillAllConn then
+			RT.KillAllConn:Disconnect()
+			RT.KillAllConn = nil
+		end
+		RT.KillAllTpIndex = 1
+		RT.KillAllLastTpSwitch = os.clock()
+		RT.KillAllConn = RunService.Heartbeat:Connect(StepKillAll)
+	end
+
+	local function StopKillAll()
+		if RT.KillAllConn then
+			RT.KillAllConn:Disconnect()
+			RT.KillAllConn = nil
+		end
+		RestoreBroughtPlayers()
+	end
+
+	KillAllBox:AddToggle("RageKillAllEnabled", {
+		Text = "Enabled",
+		Default = false,
+		Callback = function(value)
+			if value then
+				StartKillAll()
+			else
+				StopKillAll()
+			end
+		end,
+	})
+
+	KillAllBox:AddDropdown("RageKillAllMethod", {
+		Text = "Method",
+		Values = { "Bring", "Teleport" },
+		Default = "Bring",
+		Callback = function(value)
+			if value ~= "Bring" then
+				RestoreBroughtPlayers()
+			end
+		end,
+	})
+
+	KillAllBox:AddSlider("RageBringDistance", {
+		Text = "Bring Distance",
+		Default = 12,
+		Min = 4,
+		Max = 40,
+		Rounding = 0,
+		Suffix = "st",
+	})
+
+	KillAllBox:AddToggle("RageKillDeadCheck", {
+		Text = "Dead Check",
+		Default = true,
+	})
+
+	KillAllBox:AddToggle("RageKillVehicleCheck", {
+		Text = "Vehicle Check",
+		Default = true,
+	})
+
+	KillAllBox:AddToggle("RageKillForceFieldCheck", {
+		Text = "ForceField Check",
+		Default = false,
+	})
+
+	KillAllBox:AddToggle("RageKillTeamCheck", {
+		Text = "Team Check",
+		Default = false,
+	})
+
+	local function StepAutoCapture()
+		if Library.Unloaded or not (Library.Toggles.RageAutoCaptureEnabled and Library.Toggles.RageAutoCaptureEnabled.Value) then
+			return
+		end
+
+		local myChar = LocalPlayer.Character
+		local myRoot = myChar and (myChar:FindFirstChild("HumanoidRootPart") or myChar:FindFirstChild("Torso") or myChar:FindFirstChild("UpperTorso"))
+		local myHum = myChar and myChar:FindFirstChildOfClass("Humanoid")
+		if not myChar or not myRoot or not myHum then
+			return
+		end
+		if myHum.Health <= 0 or myHum:GetState() == Enum.HumanoidStateType.Dead then
+			return
+		end
+
+		local zoneName = (Library.Options.RageAutoCaptureMethod and Library.Options.RageAutoCaptureMethod.Value) or AUTO_CAPTURE_NAMES[1]
+		local points = AUTO_CAPTURE_ZONES[zoneName] or AUTO_CAPTURE_ZONES[AUTO_CAPTURE_NAMES[1]]
+		if not points or #points == 0 then
+			return
+		end
+
+		local now = os.clock()
+		if (now - RT.AutoCaptureLastStep) >= 0.08 then
+			RT.AutoCaptureLastStep = now
+			if RT.AutoCaptureIndex > #points then
+				RT.AutoCaptureIndex = 1
+			end
+			local pt = points[RT.AutoCaptureIndex]
+			if pt then
+				pcall(function()
+					for _, part in ipairs(GetCharacterParts(myChar)) do
+						part.AssemblyLinearVelocity = Vector3.zero
+						part.AssemblyAngularVelocity = Vector3.zero
+					end
+					myRoot.CFrame = CFrame.new(pt + Vector3.new(0, 2, 0))
+				end)
+			end
+			RT.AutoCaptureIndex += 1
+			if RT.AutoCaptureIndex > #points then
+				RT.AutoCaptureIndex = 1
+			end
+		end
+	end
+
+	local function StartAutoCapture()
+		if RT.AutoCaptureConn then
+			RT.AutoCaptureConn:Disconnect()
+			RT.AutoCaptureConn = nil
+		end
+		RT.AutoCaptureIndex = 1
+		RT.AutoCaptureLastStep = 0
+		RT.AutoCaptureAutoNoclip = true
+		SyncNoclipState()
+
+		local myChar = LocalPlayer.Character
+		local myRoot = myChar and (myChar:FindFirstChild("HumanoidRootPart") or myChar:FindFirstChild("Torso") or myChar:FindFirstChild("UpperTorso"))
+		if myRoot then
+			RT.AutoCaptureOriginCFrame = myRoot.CFrame
+		end
+
+		RT.AutoCaptureConn = RunService.Heartbeat:Connect(StepAutoCapture)
+	end
+
+	local function StopAutoCapture()
+		if RT.AutoCaptureConn then
+			RT.AutoCaptureConn:Disconnect()
+			RT.AutoCaptureConn = nil
+		end
+		RT.AutoCaptureAutoNoclip = false
+		SyncNoclipState()
+
+		local originCf = RT.AutoCaptureOriginCFrame
+		RT.AutoCaptureOriginCFrame = nil
+		local myChar = LocalPlayer.Character
+		local myRoot = myChar and (myChar:FindFirstChild("HumanoidRootPart") or myChar:FindFirstChild("Torso") or myChar:FindFirstChild("UpperTorso"))
+		if originCf and myRoot then
+			pcall(function()
+				for _, part in ipairs(GetCharacterParts(myChar)) do
+					part.AssemblyLinearVelocity = Vector3.zero
+					part.AssemblyAngularVelocity = Vector3.zero
+				end
+				myRoot.CFrame = originCf
+			end)
+		end
+	end
+
+	AutoCaptureBox:AddToggle("RageAutoCaptureEnabled", {
+		Text = "Enabled",
+		Default = false,
+		Callback = function(value)
+			if value then
+				StartAutoCapture()
+			else
+				StopAutoCapture()
+			end
+		end,
+	})
+
+	AutoCaptureBox:AddDropdown("RageAutoCaptureMethod", {
+		Text = "Method",
+		Values = AUTO_CAPTURE_NAMES,
+		Default = AUTO_CAPTURE_NAMES[1],
+		Callback = function()
+			RT.AutoCaptureIndex = 1
+		end,
+	})
+
+	local OrbitTargetDropdown = OrbitBox:AddDropdown("RageOrbitTarget", {
+		Text = "Player",
+		Values = {},
+		SkipSave = true,
+	})
+
+	local function RefreshOrbitPlayers()
+		local list = {}
+		for _, player in ipairs(Players:GetPlayers()) do
+			if player ~= LocalPlayer then
+				table.insert(list, player.Name)
+			end
+		end
+		table.sort(list)
+		OrbitTargetDropdown:SetValues(list)
+	end
+
+	Library:Connect(Players.PlayerAdded, RefreshOrbitPlayers)
+	Library:Connect(Players.PlayerRemoving, function()
+		task.delay(0.1, RefreshOrbitPlayers)
+	end)
+	RefreshOrbitPlayers()
+
+	local function StopOrbit()
+		if RT.OrbitConn then
+			RT.OrbitConn:Disconnect()
+			RT.OrbitConn = nil
+		end
+		RT.OrbitAutoNoclip = false
+		SyncNoclipState()
+		local char = LocalPlayer.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		RestoreSitState(hum)
+	end
+
+	local function StepOrbit(dt)
+		if Library.Unloaded or not (Library.Toggles.RageOrbitEnabled and Library.Toggles.RageOrbitEnabled.Value) then
+			return
+		end
+
+		local targetName = OrbitTargetDropdown and OrbitTargetDropdown.Value
+		local targetPlr = targetName and Players:FindFirstChild(targetName)
+		if not targetPlr or targetPlr == LocalPlayer then
+			return
+		end
+
+		local tChar = targetPlr.Character
+		local tRoot = tChar and (tChar:FindFirstChild("HumanoidRootPart") or tChar:FindFirstChild("Torso") or tChar:FindFirstChild("UpperTorso"))
+		local myChar = LocalPlayer.Character
+		local myHum = myChar and myChar:FindFirstChildOfClass("Humanoid")
+		local myRoot = myChar and (myChar:FindFirstChild("HumanoidRootPart") or myChar:FindFirstChild("Torso") or myChar:FindFirstChild("UpperTorso"))
+
+		if not tRoot or not myChar or not myRoot then
+			return
+		end
+
+		ForceAntiSit(myChar, myHum)
+
+		local speed = (Library.Options.RageOrbitSpeed and Library.Options.RageOrbitSpeed.Value) or 14
+		local distance = (Library.Options.RageOrbitDistance and Library.Options.RageOrbitDistance.Value) or 8
+		RT.OrbitAngle += speed * dt
+
+		local centerPos = tRoot.Position
+		local offset = Vector3.new(math.cos(RT.OrbitAngle) * distance, 0, math.sin(RT.OrbitAngle) * distance)
+		local orbitPos = centerPos + offset
+
+		pcall(function()
+			for _, part in ipairs(GetCharacterParts(myChar)) do
+				part.AssemblyLinearVelocity = Vector3.zero
+				part.AssemblyAngularVelocity = Vector3.zero
+			end
+			myRoot.CFrame = CFrame.lookAt(orbitPos, centerPos)
+		end)
+	end
+
+	local function StartOrbit()
+		if RT.OrbitConn then
+			RT.OrbitConn:Disconnect()
+			RT.OrbitConn = nil
+		end
+		RT.OrbitAngle = 0
+		RT.OrbitAutoNoclip = true
+		SyncNoclipState()
+		local char = LocalPlayer.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		ForceAntiSit(char, hum)
+		RT.OrbitConn = RunService.RenderStepped:Connect(StepOrbit)
+	end
+
+	OrbitBox:AddToggle("RageOrbitEnabled", {
+		Text = "Enabled",
+		Default = false,
+		Callback = function(value)
+			if value then
+				StartOrbit()
+			else
+				StopOrbit()
+			end
+		end,
+	})
+
+	OrbitBox:AddSlider("RageOrbitSpeed", {
+		Text = "Speed",
+		Default = 14,
+		Min = 1,
+		Max = 40,
+		Rounding = 1,
+	})
+
+	OrbitBox:AddSlider("RageOrbitDistance", {
+		Text = "Distance",
+		Default = 8,
+		Min = 2,
+		Max = 30,
+		Rounding = 1,
+		Suffix = "st",
 	})
 
 	-- =========================================================================
@@ -574,23 +1404,20 @@ local function Launch()
 
 	local WorldBox = VisualsTab:AddRightGroupbox("World")
 
-	local OrigAmbient = Lighting.Ambient
-	local OrigOutdoorAmbient = Lighting.OutdoorAmbient
-
 	WorldBox:AddToggle("WorldAmbient", {
 		Text = "Ambient",
 		Default = false,
 		Callback = function(value)
 			if value then
-				OrigAmbient = Lighting.Ambient
-				OrigOutdoorAmbient = Lighting.OutdoorAmbient
+				RT.OrigAmbient = Lighting.Ambient
+				RT.OrigOutdoorAmbient = Lighting.OutdoorAmbient
 				local picker = Library.Options.AmbientColor
 				local color = picker and picker.Value or Color3.fromRGB(255, 255, 255)
 				Lighting.Ambient = color
 				Lighting.OutdoorAmbient = color
 			else
-				Lighting.Ambient = OrigAmbient
-				Lighting.OutdoorAmbient = OrigOutdoorAmbient
+				Lighting.Ambient = RT.OrigAmbient
+				Lighting.OutdoorAmbient = RT.OrigOutdoorAmbient
 			end
 		end,
 	}):AddColorPicker("AmbientColor", {
@@ -604,21 +1431,15 @@ local function Launch()
 		end,
 	})
 
-	local SnowFarPart
-	local SnowNearPart
-	local SnowConn
-	local SnowFarEmitter
-	local SnowNearEmitter
-
 	local function UpdateSnowSpeed(speedMult)
 		local mult = math.max(0.1, (speedMult or 20) / 20)
-		if SnowFarEmitter and SnowFarEmitter.Parent then
-			SnowFarEmitter.Speed = NumberRange.new(14 * mult, 24 * mult)
-			SnowFarEmitter.Acceleration = Vector3.new(2 * mult, -5 * mult, 1 * mult)
+		if RT.SnowFarEmitter and RT.SnowFarEmitter.Parent then
+			RT.SnowFarEmitter.Speed = NumberRange.new(14 * mult, 24 * mult)
+			RT.SnowFarEmitter.Acceleration = Vector3.new(2 * mult, -5 * mult, 1 * mult)
 		end
-		if SnowNearEmitter and SnowNearEmitter.Parent then
-			SnowNearEmitter.Speed = NumberRange.new(12 * mult, 20 * mult)
-			SnowNearEmitter.Acceleration = Vector3.new(2 * mult, -5 * mult, 1 * mult)
+		if RT.SnowNearEmitter and RT.SnowNearEmitter.Parent then
+			RT.SnowNearEmitter.Speed = NumberRange.new(12 * mult, 20 * mult)
+			RT.SnowNearEmitter.Acceleration = Vector3.new(2 * mult, -5 * mult, 1 * mult)
 		end
 	end
 
@@ -649,20 +1470,20 @@ local function Launch()
 
 	local function SetSnow(enabled)
 		if enabled then
-			if not SnowFarPart or not SnowFarPart.Parent then
-				SnowFarPart = Instance.new("Part")
-				SnowFarPart.Name = "GgEzSnowFar"
-				SnowFarPart.Size = Vector3.new(110, 6, 110)
-				SnowFarPart.Transparency = 1
-				SnowFarPart.Anchored = true
-				SnowFarPart.CanCollide = false
-				SnowFarPart.CanQuery = false
-				SnowFarPart.CanTouch = false
-				SnowFarPart.CastShadow = false
-				SnowFarPart.Parent = workspace
+			if not RT.SnowFarPart or not RT.SnowFarPart.Parent then
+				RT.SnowFarPart = Instance.new("Part")
+				RT.SnowFarPart.Name = "GgEzSnowFar"
+				RT.SnowFarPart.Size = Vector3.new(110, 6, 110)
+				RT.SnowFarPart.Transparency = 1
+				RT.SnowFarPart.Anchored = true
+				RT.SnowFarPart.CanCollide = false
+				RT.SnowFarPart.CanQuery = false
+				RT.SnowFarPart.CanTouch = false
+				RT.SnowFarPart.CastShadow = false
+				RT.SnowFarPart.Parent = workspace
 
-				SnowFarEmitter = CreateSnowEmitter(
-					SnowFarPart,
+				RT.SnowFarEmitter = CreateSnowEmitter(
+					RT.SnowFarPart,
 					NumberSequence.new({
 						NumberSequenceKeypoint.new(0, 0.9),
 						NumberSequenceKeypoint.new(0.8, 0.75),
@@ -673,20 +1494,20 @@ local function Launch()
 				)
 			end
 
-			if not SnowNearPart or not SnowNearPart.Parent then
-				SnowNearPart = Instance.new("Part")
-				SnowNearPart.Name = "GgEzSnowNear"
-				SnowNearPart.Size = Vector3.new(34, 4, 34)
-				SnowNearPart.Transparency = 1
-				SnowNearPart.Anchored = true
-				SnowNearPart.CanCollide = false
-				SnowNearPart.CanQuery = false
-				SnowNearPart.CanTouch = false
-				SnowNearPart.CastShadow = false
-				SnowNearPart.Parent = workspace
+			if not RT.SnowNearPart or not RT.SnowNearPart.Parent then
+				RT.SnowNearPart = Instance.new("Part")
+				RT.SnowNearPart.Name = "GgEzSnowNear"
+				RT.SnowNearPart.Size = Vector3.new(34, 4, 34)
+				RT.SnowNearPart.Transparency = 1
+				RT.SnowNearPart.Anchored = true
+				RT.SnowNearPart.CanCollide = false
+				RT.SnowNearPart.CanQuery = false
+				RT.SnowNearPart.CanTouch = false
+				RT.SnowNearPart.CastShadow = false
+				RT.SnowNearPart.Parent = workspace
 
-				SnowNearEmitter = CreateSnowEmitter(
-					SnowNearPart,
+				RT.SnowNearEmitter = CreateSnowEmitter(
+					RT.SnowNearPart,
 					NumberSequence.new({
 						NumberSequenceKeypoint.new(0, 0.55),
 						NumberSequenceKeypoint.new(0.85, 0.45),
@@ -702,35 +1523,35 @@ local function Launch()
 				UpdateSnowSpeed(sSlider.Value)
 			end
 
-			if not SnowConn then
-				SnowConn = RunService.RenderStepped:Connect(function()
+			if not RT.SnowConn then
+				RT.SnowConn = RunService.RenderStepped:Connect(function()
 					local cam = workspace.CurrentCamera
 					if cam then
 						local camPos = cam.CFrame.Position
 						local look = cam.CFrame.LookVector
-						if SnowFarPart and SnowFarPart.Parent then
-							SnowFarPart.CFrame = CFrame.new(camPos + Vector3.new(0, 28, 0))
+						if RT.SnowFarPart and RT.SnowFarPart.Parent then
+							RT.SnowFarPart.CFrame = CFrame.new(camPos + Vector3.new(0, 28, 0))
 						end
-						if SnowNearPart and SnowNearPart.Parent then
-							SnowNearPart.CFrame = CFrame.new(camPos + (look * 14) + Vector3.new(0, 13, 0))
+						if RT.SnowNearPart and RT.SnowNearPart.Parent then
+							RT.SnowNearPart.CFrame = CFrame.new(camPos + (look * 14) + Vector3.new(0, 13, 0))
 						end
 					end
 				end)
 			end
 		else
-			if SnowConn then
-				SnowConn:Disconnect()
-				SnowConn = nil
+			if RT.SnowConn then
+				RT.SnowConn:Disconnect()
+				RT.SnowConn = nil
 			end
-			SnowFarEmitter = nil
-			SnowNearEmitter = nil
-			if SnowFarPart then
-				SnowFarPart:Destroy()
-				SnowFarPart = nil
+			RT.SnowFarEmitter = nil
+			RT.SnowNearEmitter = nil
+			if RT.SnowFarPart then
+				RT.SnowFarPart:Destroy()
+				RT.SnowFarPart = nil
 			end
-			if SnowNearPart then
-				SnowNearPart:Destroy()
-				SnowNearPart = nil
+			if RT.SnowNearPart then
+				RT.SnowNearPart:Destroy()
+				RT.SnowNearPart = nil
 			end
 		end
 	end
@@ -754,21 +1575,18 @@ local function Launch()
 		end,
 	})
 
-	local OrigClockTime = Lighting.ClockTime
-	local TimeConn
-
 	WorldBox:AddToggle("WorldTime", {
 		Text = "Time",
 		Default = false,
 		Callback = function(value)
 			if value then
-				OrigClockTime = Lighting.ClockTime
+				RT.OrigClockTime = Lighting.ClockTime
 				local slider = Library.Options.TimeOfDay
 				if slider then
 					Lighting.ClockTime = slider.Value
 				end
-				if not TimeConn then
-					TimeConn = RunService.RenderStepped:Connect(function()
+				if not RT.TimeConn then
+					RT.TimeConn = RunService.RenderStepped:Connect(function()
 						local t = Library.Toggles.WorldTime
 						local s = Library.Options.TimeOfDay
 						if t and t.Value and s then
@@ -777,11 +1595,11 @@ local function Launch()
 					end)
 				end
 			else
-				if TimeConn then
-					TimeConn:Disconnect()
-					TimeConn = nil
+				if RT.TimeConn then
+					RT.TimeConn:Disconnect()
+					RT.TimeConn = nil
 				end
-				Lighting.ClockTime = OrigClockTime
+				Lighting.ClockTime = RT.OrigClockTime
 			end
 		end,
 	})
@@ -800,25 +1618,22 @@ local function Launch()
 		end,
 	})
 
-	local SavedSkies = {}
-	local CustomSky
-
 	local function ApplySkybox(name)
 		local data = Skyboxes[name]
 		if not data then
 			return
 		end
-		if not CustomSky or not CustomSky.Parent then
-			CustomSky = Instance.new("Sky")
-			CustomSky.Name = "GgEzCustomSky"
-			CustomSky.Parent = Lighting
+		if not RT.CustomSky or not RT.CustomSky.Parent then
+			RT.CustomSky = Instance.new("Sky")
+			RT.CustomSky.Name = "GgEzCustomSky"
+			RT.CustomSky.Parent = Lighting
 		end
-		CustomSky.SkyboxBk = data.SkyboxBk
-		CustomSky.SkyboxDn = data.SkyboxDn
-		CustomSky.SkyboxFt = data.SkyboxFt
-		CustomSky.SkyboxLf = data.SkyboxLf
-		CustomSky.SkyboxRt = data.SkyboxRt
-		CustomSky.SkyboxUp = data.SkyboxUp
+		RT.CustomSky.SkyboxBk = data.SkyboxBk
+		RT.CustomSky.SkyboxDn = data.SkyboxDn
+		RT.CustomSky.SkyboxFt = data.SkyboxFt
+		RT.CustomSky.SkyboxLf = data.SkyboxLf
+		RT.CustomSky.SkyboxRt = data.SkyboxRt
+		RT.CustomSky.SkyboxUp = data.SkyboxUp
 	end
 
 	WorldBox:AddToggle("WorldSkybox", {
@@ -826,26 +1641,26 @@ local function Launch()
 		Default = false,
 		Callback = function(value)
 			if value then
-				SavedSkies = {}
+				RT.SavedSkies = {}
 				for _, child in ipairs(Lighting:GetChildren()) do
 					if child:IsA("Sky") and child.Name ~= "GgEzCustomSky" then
-						table.insert(SavedSkies, child)
+						table.insert(RT.SavedSkies, child)
 						child.Parent = nil
 					end
 				end
 				local drop = Library.Options.SkyboxList
 				ApplySkybox((drop and drop.Value) or "Space")
 			else
-				if CustomSky then
-					CustomSky:Destroy()
-					CustomSky = nil
+				if RT.CustomSky then
+					RT.CustomSky:Destroy()
+					RT.CustomSky = nil
 				end
-				for _, sky in ipairs(SavedSkies) do
+				for _, sky in ipairs(RT.SavedSkies) do
 					if sky then
 						sky.Parent = Lighting
 					end
 				end
-				SavedSkies = {}
+				RT.SavedSkies = {}
 			end
 		end,
 	})
@@ -861,25 +1676,12 @@ local function Launch()
 		end,
 	})
 
-	local LowGfxCache = {}
-	local OrigGlobalShadows = Lighting.GlobalShadows
-	local OrigEnvDiffuse = Lighting.EnvironmentDiffuseScale
-	local OrigEnvSpec = Lighting.EnvironmentSpecularScale
-	local OrigFogEnd = Lighting.FogEnd
-	local Terrain = workspace:FindFirstChildOfClass("Terrain")
-	local OrigTerrain = Terrain and {
-		WaterWaveSize = Terrain.WaterWaveSize,
-		WaterWaveSpeed = Terrain.WaterWaveSpeed,
-		WaterReflectance = Terrain.WaterReflectance,
-		WaterTransparency = Terrain.WaterTransparency,
-	} or nil
-
 	local function ToggleLowGFX(enabled)
 		if enabled then
-			OrigGlobalShadows = Lighting.GlobalShadows
-			OrigEnvDiffuse = Lighting.EnvironmentDiffuseScale
-			OrigEnvSpec = Lighting.EnvironmentSpecularScale
-			OrigFogEnd = Lighting.FogEnd
+			RT.OrigGlobalShadows = Lighting.GlobalShadows
+			RT.OrigEnvDiffuse = Lighting.EnvironmentDiffuseScale
+			RT.OrigEnvSpec = Lighting.EnvironmentSpecularScale
+			RT.OrigFogEnd = Lighting.FogEnd
 
 			Lighting.GlobalShadows = false
 			Lighting.EnvironmentDiffuseScale = 0
@@ -888,34 +1690,34 @@ local function Launch()
 				Lighting.Technology = Enum.Technology.Compatibility
 			end)
 
-			if Terrain then
-				OrigTerrain = {
-					WaterWaveSize = Terrain.WaterWaveSize,
-					WaterWaveSpeed = Terrain.WaterWaveSpeed,
-					WaterReflectance = Terrain.WaterReflectance,
-					WaterTransparency = Terrain.WaterTransparency,
+			if RT.Terrain then
+				RT.OrigTerrain = {
+					WaterWaveSize = RT.Terrain.WaterWaveSize,
+					WaterWaveSpeed = RT.Terrain.WaterWaveSpeed,
+					WaterReflectance = RT.Terrain.WaterReflectance,
+					WaterTransparency = RT.Terrain.WaterTransparency,
 				}
-				Terrain.WaterWaveSize = 0
-				Terrain.WaterWaveSpeed = 0
-				Terrain.WaterReflectance = 0
-				Terrain.WaterTransparency = 0
+				RT.Terrain.WaterWaveSize = 0
+				RT.Terrain.WaterWaveSpeed = 0
+				RT.Terrain.WaterReflectance = 0
+				RT.Terrain.WaterTransparency = 0
 				pcall(function()
-					Terrain.Decoration = false
+					RT.Terrain.Decoration = false
 				end)
 			end
 
-			table.clear(LowGfxCache)
+			table.clear(RT.LowGfxCache)
 
 			for _, fx in ipairs(Lighting:GetChildren()) do
 				if fx:IsA("PostEffect") then
-					LowGfxCache[fx] = { Enabled = fx.Enabled }
+					RT.LowGfxCache[fx] = { Enabled = fx.Enabled }
 					fx.Enabled = false
 				end
 			end
 
 			for _, obj in ipairs(workspace:GetDescendants()) do
 				if obj:IsA("BasePart") then
-					LowGfxCache[obj] = {
+					RT.LowGfxCache[obj] = {
 						Material = obj.Material,
 						CastShadow = obj.CastShadow,
 						Reflectance = obj.Reflectance,
@@ -924,30 +1726,30 @@ local function Launch()
 					obj.CastShadow = false
 					obj.Reflectance = 0
 				elseif obj:IsA("Decal") or obj:IsA("Texture") then
-					LowGfxCache[obj] = { Transparency = obj.Transparency }
+					RT.LowGfxCache[obj] = { Transparency = obj.Transparency }
 					obj.Transparency = 1
 				elseif obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Beam") or obj:IsA("Smoke") or obj:IsA("Fire") or obj:IsA("Sparkles") then
-					LowGfxCache[obj] = { Enabled = obj.Enabled }
+					RT.LowGfxCache[obj] = { Enabled = obj.Enabled }
 					obj.Enabled = false
 				end
 			end
 		else
-			Lighting.GlobalShadows = OrigGlobalShadows
-			Lighting.EnvironmentDiffuseScale = OrigEnvDiffuse
-			Lighting.EnvironmentSpecularScale = OrigEnvSpec
-			Lighting.FogEnd = OrigFogEnd
+			Lighting.GlobalShadows = RT.OrigGlobalShadows
+			Lighting.EnvironmentDiffuseScale = RT.OrigEnvDiffuse
+			Lighting.EnvironmentSpecularScale = RT.OrigEnvSpec
+			Lighting.FogEnd = RT.OrigFogEnd
 
-			if Terrain and OrigTerrain then
-				Terrain.WaterWaveSize = OrigTerrain.WaterWaveSize
-				Terrain.WaterWaveSpeed = OrigTerrain.WaterWaveSpeed
-				Terrain.WaterReflectance = OrigTerrain.WaterReflectance
-				Terrain.WaterTransparency = OrigTerrain.WaterTransparency
+			if RT.Terrain and RT.OrigTerrain then
+				RT.Terrain.WaterWaveSize = RT.OrigTerrain.WaterWaveSize
+				RT.Terrain.WaterWaveSpeed = RT.OrigTerrain.WaterWaveSpeed
+				RT.Terrain.WaterReflectance = RT.OrigTerrain.WaterReflectance
+				RT.Terrain.WaterTransparency = RT.OrigTerrain.WaterTransparency
 				pcall(function()
-					Terrain.Decoration = true
+					RT.Terrain.Decoration = true
 				end)
 			end
 
-			for obj, props in pairs(LowGfxCache) do
+			for obj, props in pairs(RT.LowGfxCache) do
 				if obj and obj.Parent then
 					for prop, val in pairs(props) do
 						pcall(function()
@@ -956,7 +1758,7 @@ local function Launch()
 					end
 				end
 			end
-			table.clear(LowGfxCache)
+			table.clear(RT.LowGfxCache)
 		end
 	end
 
@@ -1031,9 +1833,6 @@ local function Launch()
 
 	local CameraBox = VisualsTab:AddRightGroupbox("Camera")
 
-	local OrigFOV = workspace.CurrentCamera and workspace.CurrentCamera.FieldOfView or 70
-	local FovConn
-
 	CameraBox:AddToggle("CustomFOV", {
 		Text = "Field Of View",
 		Default = false,
@@ -1041,14 +1840,14 @@ local function Launch()
 			local cam = workspace.CurrentCamera
 			if value then
 				if cam then
-					OrigFOV = cam.FieldOfView
+					RT.OrigFOV = cam.FieldOfView
 				end
 				local slider = Library.Options.FOVValue
 				if cam and slider then
 					cam.FieldOfView = slider.Value
 				end
-				if not FovConn then
-					FovConn = RunService.RenderStepped:Connect(function()
+				if not RT.FovConn then
+					RT.FovConn = RunService.RenderStepped:Connect(function()
 						local t = Library.Toggles.CustomFOV
 						local s = Library.Options.FOVValue
 						local currentCam = workspace.CurrentCamera
@@ -1058,12 +1857,12 @@ local function Launch()
 					end)
 				end
 			else
-				if FovConn then
-					FovConn:Disconnect()
-					FovConn = nil
+				if RT.FovConn then
+					RT.FovConn:Disconnect()
+					RT.FovConn = nil
 				end
 				if cam then
-					cam.FieldOfView = OrigFOV
+					cam.FieldOfView = RT.OrigFOV
 				end
 			end
 		end,
@@ -1083,130 +1882,42 @@ local function Launch()
 	})
 
 	-- =========================================================================
-	-- MISC TAB -> Left: Player | Right: Utility
+	-- MISC TAB -> Left: Player | Right: Utility (incl. Anti Pveye & Admin Notify)
 	-- =========================================================================
 	local PlayerBox = MiscTab:AddLeftGroupbox("Player")
 	local UtilityBox = MiscTab:AddRightGroupbox("Utility")
-
-	local ManualNoclip = false
-	local FlyAutoNoclip = false
-	local FlingAutoNoclip = false
-	local NoclipConn
-	local NoclipCache = {}
-
-	local function GetCharacterParts(char)
-		local list = {}
-		if not char then
-			return list
-		end
-		for _, obj in ipairs(char:GetDescendants()) do
-			if obj:IsA("BasePart") then
-				table.insert(list, obj)
-			end
-		end
-		return list
-	end
-
-	local function GetActiveSeat(char, humanoid)
-		if humanoid and humanoid.SeatPart and humanoid.SeatPart:IsA("BasePart") then
-			return humanoid.SeatPart
-		end
-		if char then
-			for _, obj in ipairs(char:GetDescendants()) do
-				if obj:IsA("Weld") or obj:IsA("ManualWeld") then
-					if obj.Part0 and (obj.Part0:IsA("Seat") or obj.Part0:IsA("VehicleSeat")) then
-						return obj.Part0
-					end
-					if obj.Part1 and (obj.Part1:IsA("Seat") or obj.Part1:IsA("VehicleSeat")) then
-						return obj.Part1
-					end
-				end
-			end
-		end
-		return nil
-	end
-
-	local function RestoreNoclipParts()
-		for part, canCollide in pairs(NoclipCache) do
-			if part and part.Parent then
-				pcall(function()
-					part.CanCollide = canCollide
-				end)
-			end
-		end
-		table.clear(NoclipCache)
-	end
-
-	local function IsAnyNoclipEnabled()
-		return ManualNoclip or FlyAutoNoclip or FlingAutoNoclip
-	end
-
-	local function ApplyNoclipStep()
-		local char = LocalPlayer.Character
-		if not char then
-			return
-		end
-		for _, part in ipairs(GetCharacterParts(char)) do
-			if NoclipCache[part] == nil then
-				NoclipCache[part] = part.CanCollide
-			end
-			if part.CanCollide then
-				part.CanCollide = false
-			end
-		end
-	end
-
-	local function SyncNoclipState()
-		if IsAnyNoclipEnabled() then
-			if not NoclipConn then
-				NoclipConn = RunService.Stepped:Connect(ApplyNoclipStep)
-			end
-		else
-			if NoclipConn then
-				NoclipConn:Disconnect()
-				NoclipConn = nil
-			end
-			RestoreNoclipParts()
-		end
-	end
-
-	local SlipperyCache = {}
-	local SlipperyProps = PhysicalProperties.new(0.01, 0, 0, 0, 0)
-	local ZeroFrictionProps = PhysicalProperties.new(0.7, 0, 0, 100, 100)
-	local SpeedConn
-	local SpeedSteppedConn
 
 	local function SetSlippery(enabled, customProp)
 		local char = LocalPlayer.Character
 		if enabled then
 			for _, part in ipairs(GetCharacterParts(char)) do
-				if SlipperyCache[part] == nil then
-					SlipperyCache[part] = part.CustomPhysicalProperties or false
+				if RT.SlipperyCache[part] == nil then
+					RT.SlipperyCache[part] = part.CustomPhysicalProperties or false
 				end
 				pcall(function()
-					part.CustomPhysicalProperties = customProp or SlipperyProps
+					part.CustomPhysicalProperties = customProp or RT.SlipperyProps
 				end)
 			end
 		else
-			for part, prev in pairs(SlipperyCache) do
+			for part, prev in pairs(RT.SlipperyCache) do
 				if part and part.Parent then
 					pcall(function()
 						part.CustomPhysicalProperties = (prev ~= false) and prev or nil
 					end)
 				end
 			end
-			table.clear(SlipperyCache)
+			table.clear(RT.SlipperyCache)
 		end
 	end
 
 	local function StopSpeed()
-		if SpeedConn then
-			SpeedConn:Disconnect()
-			SpeedConn = nil
+		if RT.SpeedConn then
+			RT.SpeedConn:Disconnect()
+			RT.SpeedConn = nil
 		end
-		if SpeedSteppedConn then
-			SpeedSteppedConn:Disconnect()
-			SpeedSteppedConn = nil
+		if RT.SpeedSteppedConn then
+			RT.SpeedSteppedConn:Disconnect()
+			RT.SpeedSteppedConn = nil
 		end
 		SetSlippery(false)
 	end
@@ -1230,7 +1941,7 @@ local function Launch()
 		local moveDir = humanoid.MoveDirection
 
 		if method == "Slippery" then
-			SetSlippery(true, SlipperyProps)
+			SetSlippery(true, RT.SlipperyProps)
 			if moveDir.Magnitude > 0.01 then
 				local seat = GetActiveSeat(char, humanoid)
 				local target = seat or root
@@ -1245,7 +1956,7 @@ local function Launch()
 
 		if method == "Velocity" then
 			if moveDir.Magnitude > 0.01 then
-				SetSlippery(true, ZeroFrictionProps)
+				SetSlippery(true, RT.ZeroFrictionProps)
 				local dir = moveDir.Unit
 				root.AssemblyLinearVelocity = Vector3.new(
 					dir.X * speed,
@@ -1271,7 +1982,7 @@ local function Launch()
 				target.AssemblyLinearVelocity = Vector3.new(
 					dir.X * speed,
 					target.AssemblyLinearVelocity.Y,
-					target.AssemblyLinearVelocity.Z * speed
+					dir.Z * speed
 				)
 			end
 		end
@@ -1279,10 +1990,10 @@ local function Launch()
 
 	local function StartSpeed()
 		StopSpeed()
-		SpeedSteppedConn = RunService.Stepped:Connect(function(_, dt)
+		RT.SpeedSteppedConn = RunService.Stepped:Connect(function(_, dt)
 			ApplySpeedVelocity(dt, true)
 		end)
-		SpeedConn = RunService.Heartbeat:Connect(function(dt)
+		RT.SpeedConn = RunService.Heartbeat:Connect(function(dt)
 			ApplySpeedVelocity(dt, false)
 		end)
 	end
@@ -1321,12 +2032,10 @@ local function Launch()
 		Rounding = 0,
 	})
 
-	local FlyConn
-
 	local function StopFly()
-		if FlyConn then
-			FlyConn:Disconnect()
-			FlyConn = nil
+		if RT.FlyConn then
+			RT.FlyConn:Disconnect()
+			RT.FlyConn = nil
 		end
 		local char = LocalPlayer.Character
 		local humanoid = char and char:FindFirstChildOfClass("Humanoid")
@@ -1345,19 +2054,19 @@ local function Launch()
 				humanoid.PlatformStand = false
 			end)
 		end
-		FlyAutoNoclip = false
+		RT.FlyAutoNoclip = false
 		SyncNoclipState()
 	end
 
 	local function StartFly()
-		if FlyConn then
-			FlyConn:Disconnect()
-			FlyConn = nil
+		if RT.FlyConn then
+			RT.FlyConn:Disconnect()
+			RT.FlyConn = nil
 		end
-		FlyAutoNoclip = true
+		RT.FlyAutoNoclip = true
 		SyncNoclipState()
 
-		FlyConn = RunService.RenderStepped:Connect(function(dt)
+		RT.FlyConn = RunService.RenderStepped:Connect(function(dt)
 			local toggle = Library.Toggles.PlayerFly
 			if not toggle or not toggle.Value then
 				return
@@ -1449,7 +2158,7 @@ local function Launch()
 		Text = "Noclip",
 		Default = false,
 		Callback = function(value)
-			ManualNoclip = value == true
+			RT.ManualNoclip = value == true
 			SyncNoclipState()
 		end,
 	}):AddKeyPicker("NoclipKey", {
@@ -1457,34 +2166,31 @@ local function Launch()
 		Mode = "Toggle",
 	})
 
-	local AntiFlingConn
-	local AntiFlingCollideCache = {}
-
 	local function RestoreAntiFlingParts()
-		for part, canCollide in pairs(AntiFlingCollideCache) do
+		for part, canCollide in pairs(RT.AntiFlingCollideCache) do
 			if part and part.Parent then
 				pcall(function()
 					part.CanCollide = canCollide
 				end)
 			end
 		end
-		table.clear(AntiFlingCollideCache)
+		table.clear(RT.AntiFlingCollideCache)
 	end
 
 	local function StopAntiFling()
-		if AntiFlingConn then
-			AntiFlingConn:Disconnect()
-			AntiFlingConn = nil
+		if RT.AntiFlingConn then
+			RT.AntiFlingConn:Disconnect()
+			RT.AntiFlingConn = nil
 		end
 		RestoreAntiFlingParts()
 	end
 
 	local function StartAntiFling()
-		if AntiFlingConn then
-			AntiFlingConn:Disconnect()
-			AntiFlingConn = nil
+		if RT.AntiFlingConn then
+			RT.AntiFlingConn:Disconnect()
+			RT.AntiFlingConn = nil
 		end
-		AntiFlingConn = RunService.Stepped:Connect(function()
+		RT.AntiFlingConn = RunService.Stepped:Connect(function()
 			local toggle = Library.Toggles.AntiFling
 			if not toggle or not toggle.Value then
 				return
@@ -1498,8 +2204,8 @@ local function Launch()
 				if plr ~= LocalPlayer and plr.Character then
 					for _, part in ipairs(plr.Character:GetDescendants()) do
 						if part:IsA("BasePart") and part.CanCollide then
-							if AntiFlingCollideCache[part] == nil then
-								AntiFlingCollideCache[part] = true
+							if RT.AntiFlingCollideCache[part] == nil then
+								RT.AntiFlingCollideCache[part] = true
 							end
 							part.CanCollide = false
 						end
@@ -1531,13 +2237,322 @@ local function Launch()
 	})
 
 	-- =========================================================================
-	-- UTILITY LOGIC: BackTrack, Kill Respawn (FF), Dead Lock & Auto Equip
+	-- ANTI PVEYE & ADMIN NOTIFY (WAA LOGIC)
 	-- =========================================================================
-	local BackTrackCFrame = nil
-	local BackTrackPendingReturn = false
-	local DeadLockConn = nil
-	local LastKillRespawnClock = 0
-	local AutoEquipEquippedChar = nil
+	RT.AdminAlertSound = Instance.new("Sound")
+	RT.AdminAlertSound.Name = "GgEzAdminAlertSound"
+	RT.AdminAlertSound.SoundId = "rbxassetid://9102080552"
+	RT.AdminAlertSound.Volume = 4
+	RT.AdminAlertSound.Parent = SoundService
+
+	local function PlayAdminVoiceOrChime(phrase)
+		local now = os.clock()
+		if (now - RT.LastAdminSpeakClock) < 1.2 then
+			return
+		end
+		RT.LastAdminSpeakClock = now
+
+		local spoken = false
+		pcall(function()
+			local tts = game:GetService("TextToSpeechService")
+			if tts and typeof(tts.CreateAudio) == "function" then
+				local audio = tts:CreateAudio(phrase)
+				if audio then
+					audio.Parent = SoundService
+					audio:Play()
+					spoken = true
+					task.delay(6, function()
+						pcall(function()
+							audio:Destroy()
+						end)
+					end)
+				end
+			end
+		end)
+
+		if not spoken then
+			pcall(function()
+				RT.AdminAlertSound:Stop()
+				RT.AdminAlertSound:Play()
+				task.delay(0.28, function()
+					if RT.AdminAlertSound and RT.AdminAlertSound.Parent then
+						RT.AdminAlertSound:Stop()
+						RT.AdminAlertSound:Play()
+					end
+				end)
+			end)
+		end
+	end
+
+	local GAME_STAFF_ROLE_KEYWORDS = {
+		"admin", "owner", "co-owner", "coowner", "developer", "dev",
+		"head admin", "senior admin", "super admin", "management", "manager",
+	}
+
+	local function MatchesGameStaffRole(roleName)
+		if type(roleName) ~= "string" or roleName == "" then
+			return false
+		end
+		local lower = string.lower(roleName)
+		for _, kw in ipairs(GAME_STAFF_ROLE_KEYWORDS) do
+			if string.find(lower, kw, 1, true) then
+				return kw
+			end
+		end
+		return false
+	end
+
+	local function CheckPlayerAdminPermission(plr)
+		if not plr or plr == LocalPlayer then
+			return nil
+		end
+
+		if game.CreatorType == Enum.CreatorType.User and game.CreatorId == plr.UserId then
+			return "Creador del juego"
+		end
+
+		if game.CreatorType == Enum.CreatorType.Group and game.CreatorId > 0 then
+			local okGroups, groups = pcall(function()
+				return GroupService:GetGroupsAsync(plr.UserId)
+			end)
+			if okGroups and type(groups) == "table" then
+				for _, grp in ipairs(groups) do
+					if grp.Id == game.CreatorId then
+						local roleName = grp.Role or ""
+						local rankNum = tonumber(grp.Rank) or 0
+						local kwRole = MatchesGameStaffRole(roleName)
+						if rankNum >= 200 or kwRole then
+							return "Admin/Staff (" .. (roleName ~= "" and roleName or tostring(rankNum)) .. ")"
+						end
+					end
+				end
+			end
+		end
+
+		if plr.Team then
+			local teamLower = string.lower(plr.Team.Name)
+			if string.find(teamLower, "admin", 1, true) or string.find(teamLower, "developer", 1, true) or string.find(teamLower, "owner", 1, true) then
+				return "Equipo Admin (" .. plr.Team.Name .. ")"
+			end
+		end
+
+		return nil
+	end
+
+	local function NotifyAdminEntered(plr, reason)
+		if Library.Unloaded or not (Library.Toggles.UtilityAdminNotify and Library.Toggles.UtilityAdminNotify.Value) then
+			return
+		end
+		if not plr or plr == LocalPlayer or RT.NotifiedAdmins[plr.UserId] then
+			return
+		end
+		RT.NotifiedAdmins[plr.UserId] = true
+
+		local display = (plr.DisplayName and plr.DisplayName ~= "" and plr.DisplayName ~= plr.Name)
+			and (plr.DisplayName .. " (@" .. plr.Name .. ")")
+			or ("@" .. plr.Name)
+
+		pcall(function()
+			Library:Notify("Un admin a entrado a el servidor: " .. display .. (reason and (" [" .. reason .. "]") or ""), 6.5)
+		end)
+
+		PlayAdminVoiceOrChime("Un admin a entrado a el servidor")
+	end
+
+	local function ScanExistingPlayersForAdmins()
+		if not (Library.Toggles.UtilityAdminNotify and Library.Toggles.UtilityAdminNotify.Value) then
+			return
+		end
+		for _, plr in ipairs(Players:GetPlayers()) do
+			if plr ~= LocalPlayer and not RT.NotifiedAdmins[plr.UserId] then
+				task.spawn(function()
+					local reason = CheckPlayerAdminPermission(plr)
+					if reason and (Library.Toggles.UtilityAdminNotify and Library.Toggles.UtilityAdminNotify.Value) then
+						NotifyAdminEntered(plr, reason)
+					end
+				end)
+			end
+		end
+	end
+
+	local ANTI_PVEYE_TRIGGERS = {
+		":view",
+		"!pveye",
+		":pveye",
+		"/pveye",
+		".pveye",
+		"pveye",
+		"!spectate",
+		":spectate",
+		"/spectate",
+		".spectate",
+		"!espectate",
+		":espectate",
+		"/espectate",
+		".espectate",
+		"espectate",
+		"!viewcam",
+		":viewcam",
+		"/viewcam",
+		"viewcam",
+		"!cam",
+		":cam",
+		"/cam",
+		"!watch",
+		":watch",
+		"/watch",
+	}
+
+	local function MessageHasAntiPveyeCommand(msg)
+		if type(msg) ~= "string" or msg == "" then
+			return false
+		end
+		local lower = string.lower(msg)
+		for _, trig in ipairs(ANTI_PVEYE_TRIGGERS) do
+			if lower == trig then
+				return true
+			end
+			if string.sub(lower, 1, #trig + 1) == (trig .. " ") then
+				return true
+			end
+			if string.find(lower, "%f[%w!:/%.]" .. trig:gsub("[!:/%.]", "%%%1") .. "%f[^%w]") then
+				return true
+			end
+		end
+		return false
+	end
+
+	local function TriggerAntiPveyeKick(senderPlr, rawMsg)
+		if Library.Unloaded or RT.AntiPveyeTriggered then
+			return
+		end
+		if not (Library.Toggles.UtilityAntiPveye and Library.Toggles.UtilityAntiPveye.Value) then
+			return
+		end
+		if senderPlr and senderPlr == LocalPlayer then
+			return
+		end
+		if not MessageHasAntiPveyeCommand(rawMsg) then
+			return
+		end
+
+		RT.AntiPveyeTriggered = true
+		pcall(function()
+			LocalPlayer:Kick("Anti Pveye")
+		end)
+	end
+
+	local function HookPlayerChatForAntiPveye(plr)
+		if not plr or plr == LocalPlayer or RT.HookedChatPlayers[plr] then
+			return
+		end
+		RT.HookedChatPlayers[plr] = true
+		pcall(function()
+			plr.Chatted:Connect(function(msg)
+				TriggerAntiPveyeKick(plr, msg)
+			end)
+		end)
+	end
+
+	for _, existingPlr in ipairs(Players:GetPlayers()) do
+		HookPlayerChatForAntiPveye(existingPlr)
+	end
+
+	pcall(function()
+		if TextChatService then
+			TextChatService.MessageReceived:Connect(function(textChatMessage)
+				if not (Library.Toggles.UtilityAntiPveye and Library.Toggles.UtilityAntiPveye.Value) or not textChatMessage then
+					return
+				end
+				local src = textChatMessage.TextSource
+				local senderPlr = src and Players:GetPlayerByUserId(src.UserId) or nil
+				if senderPlr and senderPlr == LocalPlayer then
+					return
+				end
+				TriggerAntiPveyeKick(senderPlr, textChatMessage.Text)
+			end)
+		end
+	end)
+
+	Library:Connect(Players.PlayerAdded, function(plr)
+		if not plr or plr == LocalPlayer then
+			return
+		end
+		HookPlayerChatForAntiPveye(plr)
+		if not (Library.Toggles.UtilityAdminNotify and Library.Toggles.UtilityAdminNotify.Value) then
+			return
+		end
+		task.spawn(function()
+			task.wait(0.5)
+			if not (Library.Toggles.UtilityAdminNotify and Library.Toggles.UtilityAdminNotify.Value) or not plr.Parent then
+				return
+			end
+			local reason = CheckPlayerAdminPermission(plr)
+			if reason and (Library.Toggles.UtilityAdminNotify and Library.Toggles.UtilityAdminNotify.Value) then
+				NotifyAdminEntered(plr, reason)
+			end
+		end)
+	end)
+
+	Library:Connect(Players.PlayerRemoving, function(plr)
+		RT.NotifiedAdmins[plr.UserId] = nil
+		RT.HookedChatPlayers[plr] = nil
+		RT.BringSavedCFrames[plr] = nil
+	end)
+
+	-- =========================================================================
+	-- UTILITY LOGIC: BackTrack, Kill Respawn (FF), Dead Lock, Desync & Auto Equip
+	-- =========================================================================
+	local function StopDesync()
+		if RT.ActiveDesyncSeat then
+			pcall(function()
+				RT.ActiveDesyncSeat:Destroy()
+			end)
+			RT.ActiveDesyncSeat = nil
+		end
+	end
+
+	local function TriggerDesync()
+		StopDesync()
+		local localPlayer = Players.LocalPlayer or Players.PlayerAdded:Wait()
+		local char = localPlayer.Character or localPlayer.CharacterAdded:Wait()
+
+		local root = char:FindFirstChild("HumanoidRootPart")
+			or char:FindFirstChild("Torso")
+			or char:FindFirstChild("UpperTorso")
+
+		local torso = char:FindFirstChild("Torso")
+			or char:FindFirstChild("UpperTorso")
+
+		if char and root and torso then
+			local savedCFrame = root.CFrame
+			local hiddenPos = Vector3.new(root.Position.X, root.Position.Y + 50000, root.Position.Z)
+
+			char:MoveTo(hiddenPos)
+			task.wait()
+
+			local seat = Instance.new("Seat")
+			seat.Name = "DesyncSeat_" .. math.random(10000, 99999)
+			seat.Anchored = false
+			seat.CanCollide = false
+			seat.Transparency = 1
+			seat.Size = Vector3.new(2, 1, 1)
+			seat.Position = hiddenPos
+			seat.Parent = workspace
+			RT.ActiveDesyncSeat = seat
+
+			local weld = Instance.new("Weld")
+			weld.Name = "DesyncWeld"
+			weld.Part0 = seat
+			weld.Part1 = torso
+			weld.Parent = seat
+
+			task.wait()
+			if seat and seat.Parent then
+				seat.CFrame = savedCFrame
+			end
+		end
+	end
 
 	local function ForceKillLocalCharacter()
 		local char = LocalPlayer.Character
@@ -1564,10 +2579,14 @@ local function Launch()
 		local root = char:WaitForChild("HumanoidRootPart", 5)
 		local hum = char:WaitForChild("Humanoid", 5)
 
+		if RT.OrbitAutoNoclip and hum then
+			ForceAntiSit(char, hum)
+		end
+
 		if root and root:IsA("BasePart") then
-			if BackTrackPendingReturn and BackTrackCFrame then
-				local targetCf = BackTrackCFrame
-				BackTrackPendingReturn = false
+			if RT.BackTrackPendingReturn and RT.BackTrackCFrame then
+				local targetCf = RT.BackTrackCFrame
+				RT.BackTrackPendingReturn = false
 				task.spawn(function()
 					for _ = 1, 10 do
 						local curRoot = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
@@ -1591,10 +2610,10 @@ local function Launch()
 				end
 				local curRoot = char:FindFirstChild("HumanoidRootPart")
 				if curRoot and curRoot:IsA("BasePart") then
-					BackTrackCFrame = curRoot.CFrame
+					RT.BackTrackCFrame = curRoot.CFrame
 				end
 				if Library.Toggles.UtilityBackTrack and Library.Toggles.UtilityBackTrack.Value then
-					BackTrackPendingReturn = true
+					RT.BackTrackPendingReturn = true
 				end
 			end
 
@@ -1612,8 +2631,8 @@ local function Launch()
 			task.defer(ForceKillLocalCharacter)
 		end
 
-		if Library.Toggles.AutoFireAutoEquip and Library.Toggles.AutoFireAutoEquip.Value and AutoEquipEquippedChar ~= char then
-			AutoEquipEquippedChar = char
+		if Library.Toggles.AutoFireAutoEquip and Library.Toggles.AutoFireAutoEquip.Value and RT.AutoEquipEquippedChar ~= char then
+			RT.AutoEquipEquippedChar = char
 			task.spawn(function()
 				task.wait(0.25)
 				if Library.Unloaded or LocalPlayer.Character ~= char then
@@ -1639,11 +2658,11 @@ local function Launch()
 	end)
 
 	local function StartDeadLockLoop()
-		if DeadLockConn then
-			DeadLockConn:Disconnect()
-			DeadLockConn = nil
+		if RT.DeadLockConn then
+			RT.DeadLockConn:Disconnect()
+			RT.DeadLockConn = nil
 		end
-		DeadLockConn = RunService.Heartbeat:Connect(function()
+		RT.DeadLockConn = RunService.Heartbeat:Connect(function()
 			if Library.Unloaded or not (Library.Toggles.UtilityDeadLock and Library.Toggles.UtilityDeadLock.Value) then
 				return
 			end
@@ -1661,27 +2680,26 @@ local function Launch()
 	end
 
 	local function StopDeadLockLoop()
-		if DeadLockConn then
-			DeadLockConn:Disconnect()
-			DeadLockConn = nil
+		if RT.DeadLockConn then
+			RT.DeadLockConn:Disconnect()
+			RT.DeadLockConn = nil
 		end
 	end
 
-	local TrackedEnemyDeaths = {}
 	local function WatchPlayerCharacterForKillRespawn(plr, char)
 		if not plr or plr == LocalPlayer or not char then
 			return
 		end
 		local hum = char:FindFirstChildOfClass("Humanoid")
 		local function TriggerIfEnabled()
-			if Library.Unloaded or TrackedEnemyDeaths[char] then
+			if Library.Unloaded or RT.TrackedEnemyDeaths[char] then
 				return
 			end
-			TrackedEnemyDeaths[char] = true
+			RT.TrackedEnemyDeaths[char] = true
 			if Library.Toggles.UtilityKillRespawn and Library.Toggles.UtilityKillRespawn.Value then
 				local now = os.clock()
-				if (now - LastKillRespawnClock) > 0.35 then
-					LastKillRespawnClock = now
+				if (now - RT.LastKillRespawnClock) > 0.35 then
+					RT.LastKillRespawnClock = now
 					ForceKillLocalCharacter()
 				end
 			end
@@ -1720,7 +2738,7 @@ local function Launch()
 		Default = false,
 		Callback = function(value)
 			if not value then
-				BackTrackPendingReturn = false
+				RT.BackTrackPendingReturn = false
 			end
 		end,
 	})
@@ -1739,6 +2757,38 @@ local function Launch()
 				ForceKillLocalCharacter()
 			else
 				StopDeadLockLoop()
+			end
+		end,
+	})
+
+	UtilityBox:AddToggle("UtilityDesync", {
+		Text = "Desync",
+		Default = false,
+		Callback = function(value)
+			if value then
+				task.spawn(TriggerDesync)
+			else
+				StopDesync()
+			end
+		end,
+	})
+
+	UtilityBox:AddToggle("UtilityAntiPveye", {
+		Text = "Anti Pveye",
+		Default = false,
+		Callback = function(value)
+			if value then
+				RT.AntiPveyeTriggered = false
+			end
+		end,
+	})
+
+	UtilityBox:AddToggle("UtilityAdminNotify", {
+		Text = "Admin Notify",
+		Default = false,
+		Callback = function(value)
+			if value then
+				ScanExistingPlayersForAdmins()
 			end
 		end,
 	})
@@ -1805,23 +2855,19 @@ local function Launch()
 		end,
 	})
 
-	local FlingActive = false
-	local FlingConn
-	local FlingBav
-
 	local function StopFling()
-		FlingActive = false
-		if FlingConn then
-			FlingConn:Disconnect()
-			FlingConn = nil
+		RT.FlingActive = false
+		if RT.FlingConn then
+			RT.FlingConn:Disconnect()
+			RT.FlingConn = nil
 		end
-		if FlingBav then
+		if RT.FlingBav then
 			pcall(function()
-				FlingBav:Destroy()
+				RT.FlingBav:Destroy()
 			end)
-			FlingBav = nil
+			RT.FlingBav = nil
 		end
-		FlingAutoNoclip = false
+		RT.FlingAutoNoclip = false
 		SyncNoclipState()
 	end
 
@@ -1841,12 +2887,12 @@ local function Launch()
 			return
 		end
 
-		if FlingActive then
+		if RT.FlingActive then
 			StopFling()
 		end
 
-		FlingActive = true
-		FlingAutoNoclip = true
+		RT.FlingActive = true
+		RT.FlingAutoNoclip = true
 		SyncNoclipState()
 
 		local savedCFrame = myRoot.CFrame
@@ -1862,14 +2908,14 @@ local function Launch()
 		bav.MaxTorque = Vector3.new(0, math.huge, 0)
 		bav.P = math.huge
 		bav.Parent = myRoot
-		FlingBav = bav
+		RT.FlingBav = bav
 
 		Library:Notify("Flinging " .. target.Name .. "...", 2)
 
 		local startTime = os.clock()
 		local angle = 0
-		FlingConn = RunService.Heartbeat:Connect(function()
-			if not FlingActive or Library.Unloaded then
+		RT.FlingConn = RunService.Heartbeat:Connect(function()
+			if not RT.FlingActive or Library.Unloaded then
 				StopFling()
 				return
 			end
@@ -1983,12 +3029,8 @@ local function Launch()
 		end,
 	})
 
-	local KeybindListFrame
-	local KeybindListLabel
-	local KeybindListLine
-
 	local function EnsureKeybindPanel()
-		if KeybindListFrame and KeybindListFrame.Parent then
+		if RT.KeybindListFrame and RT.KeybindListFrame.Parent then
 			return
 		end
 		if not Library.Gui then
@@ -2023,7 +3065,7 @@ local function Launch()
 		line.BackgroundColor3 = Library.AccentColor
 		line.BorderSizePixel = 0
 		line.Parent = frame
-		KeybindListLine = line
+		RT.KeybindListLine = line
 
 		local title = Instance.new("TextLabel")
 		title.Position = UDim2.fromOffset(6, 4)
@@ -2089,8 +3131,8 @@ local function Launch()
 			end
 		end)
 
-		KeybindListFrame = outer
-		KeybindListLabel = lbl
+		RT.KeybindListFrame = outer
+		RT.KeybindListLabel = lbl
 	end
 
 	local KeybindEntries = {
@@ -2105,16 +3147,16 @@ local function Launch()
 	local function RefreshKeybindPanel()
 		local show = Library.Toggles.ShowKeybinds and Library.Toggles.ShowKeybinds.Value
 		if not show then
-			if KeybindListFrame then
-				KeybindListFrame.Visible = false
+			if RT.KeybindListFrame then
+				RT.KeybindListFrame.Visible = false
 			end
 			return
 		end
 		EnsureKeybindPanel()
-		if not KeybindListFrame or not KeybindListLabel then
+		if not RT.KeybindListFrame or not RT.KeybindListLabel then
 			return
 		end
-		KeybindListFrame.Visible = true
+		RT.KeybindListFrame.Visible = true
 		local lines = {}
 		for _, item in ipairs(KeybindEntries) do
 			local kp = Library.Options[item.Option]
@@ -2126,7 +3168,7 @@ local function Launch()
 				table.insert(lines, string.format("%s: [%s] %s", item.Label, keyName, stateTag))
 			end
 		end
-		KeybindListLabel.Text = #lines > 0 and table.concat(lines, "\n") or "None bound"
+		RT.KeybindListLabel.Text = #lines > 0 and table.concat(lines, "\n") or "None bound"
 	end
 
 	local MenuBox = SettingsTab:AddLeftGroupbox("Menu")
@@ -2176,7 +3218,7 @@ local function Launch()
 	})
 
 	ThemeBox:AddLabel("Main Color"):AddColorPicker("MainColor", {
-		Default = Color3.fromRGB(22, 22, 22),
+		Default = Color3.fromRGB(28, 28, 28),
 		Title = "Main Color",
 		Callback = function(color)
 			Library:SetThemeColor("MainColor", color)
@@ -2184,7 +3226,7 @@ local function Launch()
 	})
 
 	ThemeBox:AddLabel("Accent Color"):AddColorPicker("AccentColor", {
-		Default = Library.AccentColor,
+		Default = Color3.fromRGB(129, 74, 160),
 		Title = "Accent Color",
 		Callback = function(color)
 			Library:SetThemeColor("AccentColor", color)
@@ -2192,7 +3234,7 @@ local function Launch()
 	})
 
 	ThemeBox:AddLabel("Outline Color"):AddColorPicker("OutlineColor", {
-		Default = Library.OutlineColor,
+		Default = Color3.fromRGB(50, 50, 50),
 		Title = "Outline Color",
 		Callback = function(color)
 			Library:SetThemeColor("OutlineColor", color)
@@ -2311,15 +3353,8 @@ local function Launch()
 	-- =========================================================================
 	-- RUNTIME ENGINE
 	-- =========================================================================
-	local HasDrawing = typeof(Drawing) == "table" and typeof(Drawing.new) == "function"
-	local VisualObjects = {}
-	local ChamsPartCache = {}
-	local ChamsHighlights = {}
-	local ChamsModes = {}
-	local CombatCheckCache = {}
-
 	local function NewDrawing(class, props)
-		if not HasDrawing then
+		if not RT.HasDrawing then
 			return nil
 		end
 		local ok, obj = pcall(function()
@@ -2332,69 +3367,61 @@ local function Launch()
 		return ok and obj or nil
 	end
 
-	local AimbotFovOutline = NewDrawing("Circle", {
-		Thickness = 3,
-		NumSides = 32,
-		Filled = false,
-		Visible = false,
-		ZIndex = 3,
-	})
+	local AimbotFovFill = NewDrawing("Circle", { Thickness = 1, NumSides = 32, Filled = true, Transparency = 0.22, Visible = false, ZIndex = 2 })
+	local AimbotFovOutline = NewDrawing("Circle", { Thickness = 3, NumSides = 32, Filled = false, Visible = false, ZIndex = 3 })
+	local AimbotFovCircle = NewDrawing("Circle", { Thickness = 1.5, NumSides = 32, Filled = false, Visible = false, ZIndex = 4 })
 
-	local AimbotFovCircle = NewDrawing("Circle", {
-		Thickness = 1.5,
-		NumSides = 32,
-		Filled = false,
-		Visible = false,
-		ZIndex = 4,
-	})
-
-	local FovSegOutlines = {}
-	local FovSegMains = {}
 	for _ = 1, 32 do
-		table.insert(FovSegOutlines, NewDrawing("Line", { Thickness = 3.5, Visible = false, ZIndex = 3 }))
-		table.insert(FovSegMains, NewDrawing("Line", { Thickness = 1.5, Visible = false, ZIndex = 4 }))
+		table.insert(RT.FovSegOutlines, NewDrawing("Line", { Thickness = 3.5, Visible = false, ZIndex = 3 }))
+		table.insert(RT.FovSegMains, NewDrawing("Line", { Thickness = 1.5, Visible = false, ZIndex = 4 }))
 	end
 
-	local SilentFovOutline = NewDrawing("Circle", {
-		Thickness = 3,
-		NumSides = 32,
-		Filled = false,
-		Visible = false,
-		ZIndex = 3,
-	})
+	local SilentFovFill = NewDrawing("Circle", { Thickness = 1, NumSides = 32, Filled = true, Transparency = 0.22, Visible = false, ZIndex = 2 })
+	local SilentFovOutline = NewDrawing("Circle", { Thickness = 3, NumSides = 32, Filled = false, Visible = false, ZIndex = 3 })
+	local SilentFovCircle = NewDrawing("Circle", { Thickness = 1.5, NumSides = 32, Filled = false, Visible = false, ZIndex = 4 })
 
-	local SilentFovCircle = NewDrawing("Circle", {
-		Thickness = 1.5,
-		NumSides = 32,
-		Filled = false,
-		Visible = false,
-		ZIndex = 4,
-	})
-
-	local SilentSegOutlines = {}
-	local SilentSegMains = {}
 	for _ = 1, 32 do
-		table.insert(SilentSegOutlines, NewDrawing("Line", { Thickness = 3.5, Visible = false, ZIndex = 3 }))
-		table.insert(SilentSegMains, NewDrawing("Line", { Thickness = 1.5, Visible = false, ZIndex = 4 }))
+		table.insert(RT.SilentSegOutlines, NewDrawing("Line", { Thickness = 3.5, Visible = false, ZIndex = 3 }))
+		table.insert(RT.SilentSegMains, NewDrawing("Line", { Thickness = 1.5, Visible = false, ZIndex = 4 }))
+	end
+
+	local SnaplineAimbotOutline = NewDrawing("Line", { Thickness = 3, Visible = false, ZIndex = 3 })
+	local SnaplineAimbotMain = NewDrawing("Line", { Thickness = 1.5, Visible = false, ZIndex = 4 })
+	local SnaplineSilentOutline = NewDrawing("Line", { Thickness = 3, Visible = false, ZIndex = 3 })
+	local SnaplineSilentMain = NewDrawing("Line", { Thickness = 1.5, Visible = false, ZIndex = 4 })
+
+	local function HideSnaplines()
+		if SnaplineAimbotOutline then SnaplineAimbotOutline.Visible = false end
+		if SnaplineAimbotMain then SnaplineAimbotMain.Visible = false end
+		if SnaplineSilentOutline then SnaplineSilentOutline.Visible = false end
+		if SnaplineSilentMain then SnaplineSilentMain.Visible = false end
+	end
+
+	local function DestroySnaplines()
+		if SnaplineAimbotOutline then pcall(function() SnaplineAimbotOutline:Remove() end) SnaplineAimbotOutline = nil end
+		if SnaplineAimbotMain then pcall(function() SnaplineAimbotMain:Remove() end) SnaplineAimbotMain = nil end
+		if SnaplineSilentOutline then pcall(function() SnaplineSilentOutline:Remove() end) SnaplineSilentOutline = nil end
+		if SnaplineSilentMain then pcall(function() SnaplineSilentMain:Remove() end) SnaplineSilentMain = nil end
 	end
 
 	local function DestroyFovSegmented()
 		for i = 1, 32 do
-			if FovSegOutlines[i] then pcall(function() FovSegOutlines[i]:Remove() end) end
-			if FovSegMains[i] then pcall(function() FovSegMains[i]:Remove() end) end
+			if RT.FovSegOutlines[i] then pcall(function() RT.FovSegOutlines[i]:Remove() end) end
+			if RT.FovSegMains[i] then pcall(function() RT.FovSegMains[i]:Remove() end) end
 		end
 	end
 
 	local function DestroySilentFovSegmented()
 		for i = 1, 32 do
-			if SilentSegOutlines[i] then pcall(function() SilentSegOutlines[i]:Remove() end) end
-			if SilentSegMains[i] then pcall(function() SilentSegMains[i]:Remove() end) end
+			if RT.SilentSegOutlines[i] then pcall(function() RT.SilentSegOutlines[i]:Remove() end) end
+			if RT.SilentSegMains[i] then pcall(function() RT.SilentSegMains[i]:Remove() end) end
 		end
 	end
 
-	local function UpdateCircleFov(circleMain, circleOut, segMains, segOuts, visible, pos, radius, segments, color, outlineEnabled)
+	local function UpdateCircleFov(circleFill, circleMain, circleOut, segMains, segOuts, visible, pos, radius, segments, color, outlineEnabled, fillEnabled, fillColor)
 		local segCount = math.clamp(math.floor((segments or 32) + 0.5), 4, 32)
 		if not visible then
+			if circleFill then pcall(function() circleFill.Visible = false end) end
 			if circleMain then pcall(function() circleMain.Visible = false end) end
 			if circleOut then pcall(function() circleOut.Visible = false end) end
 			for i = 1, 32 do
@@ -2404,12 +3431,19 @@ local function Launch()
 			return
 		end
 
-		if circleMain then
-			pcall(function() circleMain.NumSides = segCount end)
+		if circleFill then
+			pcall(function()
+				circleFill.Visible = fillEnabled == true
+				circleFill.NumSides = math.max(16, segCount)
+				circleFill.Position = pos
+				circleFill.Radius = radius
+				circleFill.Color = fillColor or color
+				circleFill.Transparency = 0.22
+			end)
 		end
-		if circleOut then
-			pcall(function() circleOut.NumSides = segCount end)
-		end
+
+		if circleMain then pcall(function() circleMain.NumSides = segCount end) end
+		if circleOut then pcall(function() circleOut.NumSides = segCount end) end
 
 		if segCount >= 32 then
 			for i = 1, 32 do
@@ -2467,19 +3501,17 @@ local function Launch()
 		end
 	end
 
-	local function UpdateFovDisplay(visible, pos, radius, segments, color, outlineEnabled)
-		UpdateCircleFov(AimbotFovCircle, AimbotFovOutline, FovSegMains, FovSegOutlines, visible, pos, radius, segments, color, outlineEnabled)
+	local function UpdateFovDisplay(visible, pos, radius, segments, color, outlineEnabled, fillEnabled, fillColor)
+		UpdateCircleFov(AimbotFovFill, AimbotFovCircle, AimbotFovOutline, RT.FovSegMains, RT.FovSegOutlines, visible, pos, radius, segments, color, outlineEnabled, fillEnabled, fillColor)
 	end
 
-	local function UpdateSilentFovDisplay(visible, pos, radius, segments, color, outlineEnabled)
-		UpdateCircleFov(SilentFovCircle, SilentFovOutline, SilentSegMains, SilentSegOutlines, visible, pos, radius, segments, color, outlineEnabled)
+	local function UpdateSilentFovDisplay(visible, pos, radius, segments, color, outlineEnabled, fillEnabled, fillColor)
+		UpdateCircleFov(SilentFovFill, SilentFovCircle, SilentFovOutline, RT.SilentSegMains, RT.SilentSegOutlines, visible, pos, radius, segments, color, outlineEnabled, fillEnabled, fillColor)
 	end
 
-	local CrosshairLines = {}
-	local CrosshairOutlines = {}
 	for _ = 1, 4 do
-		table.insert(CrosshairOutlines, NewDrawing("Line", { Thickness = 4, Visible = false, ZIndex = 4 }))
-		table.insert(CrosshairLines, NewDrawing("Line", { Thickness = 2, Visible = false, ZIndex = 5 }))
+		table.insert(RT.CrosshairOutlines, NewDrawing("Line", { Thickness = 4, Visible = false, ZIndex = 4 }))
+		table.insert(RT.CrosshairLines, NewDrawing("Line", { Thickness = 2, Visible = false, ZIndex = 5 }))
 	end
 
 	local CrosshairDotOutline = NewDrawing("Circle", { Thickness = 2, NumSides = 16, Filled = true, Visible = false, ZIndex = 4 })
@@ -2487,12 +3519,10 @@ local function Launch()
 	local CrosshairTextGg = NewDrawing("Text", { Center = false, Outline = true, Size = 18, Visible = false, ZIndex = 6, Text = "Gg", Color = Color3.fromRGB(255, 255, 255) })
 	local CrosshairTextEz = NewDrawing("Text", { Center = false, Outline = true, Size = 18, Visible = false, ZIndex = 6, Text = "Ez", Color = Color3.fromRGB(255, 255, 255) })
 
-	local CrosshairSpinAngle = 0
-
 	local function HideCrosshair()
 		for i = 1, 4 do
-			if CrosshairOutlines[i] then CrosshairOutlines[i].Visible = false end
-			if CrosshairLines[i] then CrosshairLines[i].Visible = false end
+			if RT.CrosshairOutlines[i] then RT.CrosshairOutlines[i].Visible = false end
+			if RT.CrosshairLines[i] then RT.CrosshairLines[i].Visible = false end
 		end
 		if CrosshairDotOutline then CrosshairDotOutline.Visible = false end
 		if CrosshairDotMain then CrosshairDotMain.Visible = false end
@@ -2502,8 +3532,8 @@ local function Launch()
 
 	local function DestroyCrosshair()
 		for i = 1, 4 do
-			if CrosshairOutlines[i] then pcall(function() CrosshairOutlines[i]:Remove() end) end
-			if CrosshairLines[i] then pcall(function() CrosshairLines[i]:Remove() end) end
+			if RT.CrosshairOutlines[i] then pcall(function() RT.CrosshairOutlines[i]:Remove() end) end
+			if RT.CrosshairLines[i] then pcall(function() RT.CrosshairLines[i]:Remove() end) end
 		end
 		if CrosshairDotOutline then pcall(function() CrosshairDotOutline:Remove() end) end
 		if CrosshairDotMain then pcall(function() CrosshairDotMain:Remove() end) end
@@ -2512,64 +3542,28 @@ local function Launch()
 	end
 
 	local function HideVisual(entry)
-		if not entry then
-			return
-		end
+		if not entry then return end
 		for _, d in pairs(entry.Drawings) do
-			if d then
-				pcall(function()
-					d.Visible = false
-				end)
-			end
+			if d then pcall(function() d.Visible = false end) end
 		end
-		for _, cLine in ipairs(entry.CornerOutline or {}) do
-			pcall(function()
-				cLine.Visible = false
-			end)
-		end
-		for _, cLine in ipairs(entry.CornerMain or {}) do
-			pcall(function()
-				cLine.Visible = false
-			end)
-		end
-		for _, sLine in ipairs(entry.Skeleton or {}) do
-			pcall(function()
-				sLine.Visible = false
-			end)
-		end
+		for _, cLine in ipairs(entry.CornerOutline or {}) do pcall(function() cLine.Visible = false end) end
+		for _, cLine in ipairs(entry.CornerMain or {}) do pcall(function() cLine.Visible = false end) end
+		for _, sLine in ipairs(entry.Skeleton or {}) do pcall(function() sLine.Visible = false end) end
 	end
 
 	local function DestroyVisual(entry)
-		if not entry then
-			return
-		end
+		if not entry then return end
 		for _, d in pairs(entry.Drawings) do
-			if d then
-				pcall(function()
-					d:Remove()
-				end)
-			end
+			if d then pcall(function() d:Remove() end) end
 		end
-		for _, cLine in ipairs(entry.CornerOutline or {}) do
-			pcall(function()
-				cLine:Remove()
-			end)
-		end
-		for _, cLine in ipairs(entry.CornerMain or {}) do
-			pcall(function()
-				cLine:Remove()
-			end)
-		end
-		for _, sLine in ipairs(entry.Skeleton or {}) do
-			pcall(function()
-				sLine:Remove()
-			end)
-		end
+		for _, cLine in ipairs(entry.CornerOutline or {}) do pcall(function() cLine:Remove() end) end
+		for _, cLine in ipairs(entry.CornerMain or {}) do pcall(function() cLine:Remove() end) end
+		for _, sLine in ipairs(entry.Skeleton or {}) do pcall(function() sLine:Remove() end) end
 	end
 
 	local function EnsurePlayerVisual(player)
-		if VisualObjects[player] then
-			return VisualObjects[player]
+		if RT.VisualObjects[player] then
+			return RT.VisualObjects[player]
 		end
 
 		local cornerOutline = {}
@@ -2605,15 +3599,13 @@ local function Launch()
 			Skeleton = skeleton,
 		}
 
-		VisualObjects[player] = entry
+		RT.VisualObjects[player] = entry
 		return entry
 	end
 
 	local function RestoreChamsPartsForChar(char)
-		if not char then
-			return
-		end
-		for part, props in pairs(ChamsPartCache) do
+		if not char then return end
+		for part, props in pairs(RT.ChamsPartCache) do
 			if part and part:IsDescendantOf(char) then
 				if part.Parent then
 					pcall(function()
@@ -2622,13 +3614,13 @@ local function Launch()
 						part.Color = props.Color
 					end)
 				end
-				ChamsPartCache[part] = nil
+				RT.ChamsPartCache[part] = nil
 			end
 		end
 	end
 
 	local function RestoreAllChamsParts()
-		for part, props in pairs(ChamsPartCache) do
+		for part, props in pairs(RT.ChamsPartCache) do
 			if part and part.Parent then
 				pcall(function()
 					part.Material = props.Material
@@ -2637,28 +3629,49 @@ local function Launch()
 				end)
 			end
 		end
-		table.clear(ChamsPartCache)
+		table.clear(RT.ChamsPartCache)
 	end
 
 	local function ApplyChamsForChar(player, char, color, mode, outlineEnabled)
-		if not char then
-			return
-		end
-		if ChamsModes[player] ~= mode then
-			RestoreChamsPartsForChar(char)
-			ChamsModes[player] = mode
-		end
+		if not char then return end
 
-		local hl = ChamsHighlights[player]
+		local hl = RT.ChamsHighlights[player]
 		if not hl or not hl.Parent then
 			hl = Instance.new("Highlight")
 			hl.Name = "GgEzChams"
-			ChamsHighlights[player] = hl
+			hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+			hl.Parent = char
+			RT.ChamsHighlights[player] = hl
+		elseif hl.Adornee ~= char or hl.Parent ~= char then
+			hl.Adornee = char
+			hl.Parent = char
 		end
-		hl.Adornee = char
-		hl.Parent = char
+
+		local prev = RT.ChamsAppliedState[player]
+		local needsPartMutation = (mode == "Wireframe" or mode == "Textured" or mode == "Solid")
+		local stateChanged = (not prev)
+			or prev.char ~= char
+			or prev.mode ~= mode
+			or prev.color ~= color
+			or prev.outline ~= outlineEnabled
+
+		if not stateChanged then
+			if not hl.Enabled then hl.Enabled = true end
+			return
+		end
+
+		if prev and (prev.char ~= char or prev.mode ~= mode) then
+			RestoreChamsPartsForChar(prev.char or char)
+		end
+
+		RT.ChamsAppliedState[player] = {
+			char = char,
+			mode = mode,
+			color = color,
+			outline = outlineEnabled,
+		}
+
 		hl.Enabled = true
-		hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
 		hl.FillColor = color
 		hl.OutlineColor = outlineEnabled and Color3.new(0, 0, 0) or color
 
@@ -2670,84 +3683,62 @@ local function Launch()
 			hl.FillTransparency = 0.2
 			hl.OutlineTransparency = outlineEnabled and 0 or 0.45
 			return
-		elseif mode == "Wireframe" then
-			hl.FillTransparency = 1
-			hl.OutlineColor = color
-			hl.OutlineTransparency = 0
-			for _, obj in ipairs(char:GetDescendants()) do
+		end
+
+		if needsPartMutation then
+			if mode == "Wireframe" then
+				hl.FillTransparency = 1
+				hl.OutlineColor = color
+				hl.OutlineTransparency = 0
+			elseif mode == "Textured" then
+				hl.FillTransparency = 0.45
+				hl.OutlineTransparency = outlineEnabled and 0.1 or 0.6
+			elseif mode == "Solid" then
+				hl.FillTransparency = 0
+				hl.OutlineTransparency = outlineEnabled and 0 or 0.25
+			end
+
+			for _, obj in ipairs(char:GetChildren()) do
 				if obj:IsA("BasePart") and obj.Name ~= "HumanoidRootPart" then
-					if ChamsPartCache[obj] == nil then
-						ChamsPartCache[obj] = {
+					if RT.ChamsPartCache[obj] == nil then
+						RT.ChamsPartCache[obj] = {
 							Material = obj.Material,
 							Transparency = obj.Transparency,
 							Color = obj.Color,
 						}
 					end
-					pcall(function()
-						obj.Color = color
+					obj.Color = color
+					if mode == "Wireframe" then
 						obj.Material = Enum.Material.ForceField
 						obj.Transparency = 0.35
-					end)
-				end
-			end
-			return
-		elseif mode == "Textured" then
-			hl.FillTransparency = 0.45
-			hl.OutlineTransparency = outlineEnabled and 0.1 or 0.6
-			for _, obj in ipairs(char:GetDescendants()) do
-				if obj:IsA("BasePart") and obj.Name ~= "HumanoidRootPart" then
-					if ChamsPartCache[obj] == nil then
-						ChamsPartCache[obj] = {
-							Material = obj.Material,
-							Transparency = obj.Transparency,
-							Color = obj.Color,
-						}
-					end
-					pcall(function()
-						obj.Color = color
+					elseif mode == "Textured" then
 						obj.Material = Enum.Material.DiamondPlate
-					end)
-				end
-			end
-			return
-		elseif mode == "Solid" then
-			hl.FillTransparency = 0
-			hl.OutlineTransparency = outlineEnabled and 0 or 0.25
-			for _, obj in ipairs(char:GetDescendants()) do
-				if obj:IsA("BasePart") and obj.Name ~= "HumanoidRootPart" then
-					if ChamsPartCache[obj] == nil then
-						ChamsPartCache[obj] = {
-							Material = obj.Material,
-							Transparency = obj.Transparency,
-							Color = obj.Color,
-						}
-					end
-					pcall(function()
-						obj.Color = color
+						obj.Transparency = RT.ChamsPartCache[obj].Transparency
+					elseif mode == "Solid" then
 						obj.Material = Enum.Material.Neon
 						obj.Transparency = 0
-					end)
+					end
 				end
 			end
 		end
 	end
 
 	local function RemoveChamsForPlayer(player)
-		RestoreChamsPartsForChar(player and player.Character)
-		ChamsModes[player] = nil
-		local hl = ChamsHighlights[player]
+		local prev = RT.ChamsAppliedState[player]
+		RestoreChamsPartsForChar((prev and prev.char) or (player and player.Character))
+		RT.ChamsAppliedState[player] = nil
+		local hl = RT.ChamsHighlights[player]
 		if hl then
-			pcall(function()
-				hl:Destroy()
-			end)
-			ChamsHighlights[player] = nil
+			pcall(function() hl:Destroy() end)
+			RT.ChamsHighlights[player] = nil
 		end
 	end
 
 	local function GetCachedCharState(char, hum)
 		local now = os.clock()
-		local c = CombatCheckCache[char]
-		if c and (now - c.t) < 0.25 then
+		local c = RT.CombatCheckCache[char]
+		if c and (now - c.t) < 0.6 then
+			c.inVehicle = (hum and (hum.SeatPart ~= nil or hum.Sit)) or false
 			return c
 		end
 
@@ -2773,51 +3764,32 @@ local function Launch()
 			forceField = hasFF,
 			inVehicle = inVehicle,
 		}
-		CombatCheckCache[char] = state
+		RT.CombatCheckCache[char] = state
 		return state
 	end
 
 	local function ShouldSkipPlayer(player, char, humanoid)
-		if Library.Unloaded then
-			return true
-		end
-		if not char or not humanoid then
-			return true
-		end
+		if Library.Unloaded or not char or not humanoid then return true end
 		local selfEsp = Library.Toggles.EspSelf and Library.Toggles.EspSelf.Value
-		if player == LocalPlayer and not selfEsp then
-			return true
-		end
-		if Library:IsWhitelisted(player) then
-			return true
-		end
+		if player == LocalPlayer and not selfEsp then return true end
+		if Library:IsWhitelisted(player) then return true end
 		if Library.Toggles.CheckDead and Library.Toggles.CheckDead.Value then
-			if humanoid.Health <= 0 or humanoid:GetState() == Enum.HumanoidStateType.Dead then
-				return true
-			end
+			if humanoid.Health <= 0 or humanoid:GetState() == Enum.HumanoidStateType.Dead then return true end
 		end
 		if Library.Toggles.CheckForceField and Library.Toggles.CheckForceField.Value then
-			if GetCachedCharState(char, humanoid).forceField then
-				return true
-			end
+			if GetCachedCharState(char, humanoid).forceField then return true end
 		end
 		if Library.Toggles.CheckTeam and Library.Toggles.CheckTeam.Value then
-			if player ~= LocalPlayer and LocalPlayer.Team and player.Team and player.Team == LocalPlayer.Team then
-				return true
-			end
+			if player ~= LocalPlayer and LocalPlayer.Team and player.Team and player.Team == LocalPlayer.Team then return true end
 		end
 		if Library.Toggles.CheckInvisible and Library.Toggles.CheckInvisible.Value then
-			if GetCachedCharState(char, humanoid).invisible then
-				return true
-			end
+			if GetCachedCharState(char, humanoid).invisible then return true end
 		end
 		return false
 	end
 
 	local function GetEquippedToolName(char)
-		if not char then
-			return nil
-		end
+		if not char then return nil end
 		local tool = char:FindFirstChildOfClass("Tool")
 		return tool and tool.Name or nil
 	end
@@ -2825,28 +3797,16 @@ local function Launch()
 	local function GetSkeletonPairs(char)
 		if char:FindFirstChild("UpperTorso") and char:FindFirstChild("LowerTorso") then
 			return {
-				{ "Head", "UpperTorso" },
-				{ "UpperTorso", "LowerTorso" },
-				{ "UpperTorso", "LeftUpperArm" },
-				{ "LeftUpperArm", "LeftLowerArm" },
-				{ "LeftLowerArm", "LeftHand" },
-				{ "UpperTorso", "RightUpperArm" },
-				{ "RightUpperArm", "RightLowerArm" },
-				{ "RightLowerArm", "RightHand" },
-				{ "LowerTorso", "LeftUpperLeg" },
-				{ "LeftUpperLeg", "LeftLowerLeg" },
-				{ "LeftLowerLeg", "LeftFoot" },
-				{ "LowerTorso", "RightUpperLeg" },
-				{ "RightUpperLeg", "RightLowerLeg" },
-				{ "RightLowerLeg", "RightFoot" },
+				{ "Head", "UpperTorso" }, { "UpperTorso", "LowerTorso" },
+				{ "UpperTorso", "LeftUpperArm" }, { "LeftUpperArm", "LeftLowerArm" }, { "LeftLowerArm", "LeftHand" },
+				{ "UpperTorso", "RightUpperArm" }, { "RightUpperArm", "RightLowerArm" }, { "RightLowerArm", "RightHand" },
+				{ "LowerTorso", "LeftUpperLeg" }, { "LeftUpperLeg", "LeftLowerLeg" }, { "LeftLowerLeg", "LeftFoot" },
+				{ "LowerTorso", "RightUpperLeg" }, { "RightUpperLeg", "RightLowerLeg" }, { "RightLowerLeg", "RightFoot" },
 			}
 		end
 		return {
-			{ "Head", "Torso" },
-			{ "Torso", "Left Arm" },
-			{ "Torso", "Right Arm" },
-			{ "Torso", "Left Leg" },
-			{ "Torso", "Right Leg" },
+			{ "Head", "Torso" }, { "Torso", "Left Arm" }, { "Torso", "Right Arm" },
+			{ "Torso", "Left Leg" }, { "Torso", "Right Leg" },
 		}
 	end
 
@@ -2857,26 +3817,17 @@ local function Launch()
 			"EspTool", "EspOofArrow",
 		}
 		for _, k in ipairs(keys) do
-			if Library.Toggles[k] and Library.Toggles[k].Value then
-				return true
-			end
+			if Library.Toggles[k] and Library.Toggles[k].Value then return true end
 		end
 		return false
 	end
 
 	local function FindTargetPlayer(cam, viewport)
-		if not (Library.Toggles.EspTarget and Library.Toggles.EspTarget.Value) then
-			return nil
-		end
-		if not AnyEspActive() then
-			return nil
-		end
+		if not (Library.Toggles.EspTarget and Library.Toggles.EspTarget.Value) or not AnyEspActive() then return nil end
 		local mouseLoc = UserInputService:GetMouseLocation()
 		local center = Vector2.new(viewport.X * 0.5, viewport.Y * 0.5)
 		local ref = (mouseLoc.X > 0 or mouseLoc.Y > 0) and mouseLoc or center
-
-		local bestPlr
-		local bestDist = math.huge
+		local bestPlr, bestDist = nil, math.huge
 		for _, plr in ipairs(Players:GetPlayers()) do
 			local char = plr.Character
 			local hum = char and char:FindFirstChildOfClass("Humanoid")
@@ -2886,8 +3837,7 @@ local function Launch()
 				if onScreen and pos.Z > 0 then
 					local d = (Vector2.new(pos.X, pos.Y) - ref).Magnitude
 					if d < bestDist and d <= 220 then
-						bestDist = d
-						bestPlr = plr
+						bestDist, bestPlr = d, plr
 					end
 				end
 			end
@@ -2914,69 +3864,26 @@ local function Launch()
 			local mainLine = entry.CornerMain[i]
 			if outLine then
 				outLine.Visible = outline
-				if outline then
-					outLine.From = a
-					outLine.To = b
-					outLine.Color = Color3.new(0, 0, 0)
-				end
+				if outline then outLine.From, outLine.To, outLine.Color = a, b, Color3.new(0, 0, 0) end
 			end
 			if mainLine then
-				mainLine.Visible = true
-				mainLine.From = a
-				mainLine.To = b
-				mainLine.Color = color
+				mainLine.Visible, mainLine.From, mainLine.To, mainLine.Color = true, a, b, color
 			end
 		end
 	end
 
 	local function HideCornerBox(entry)
 		for i = 1, 8 do
-			if entry.CornerOutline[i] then
-				entry.CornerOutline[i].Visible = false
-			end
-			if entry.CornerMain[i] then
-				entry.CornerMain[i].Visible = false
-			end
+			if entry.CornerOutline[i] then entry.CornerOutline[i].Visible = false end
+			if entry.CornerMain[i] then entry.CornerMain[i].Visible = false end
 		end
 	end
 
 	local function HideSkeleton(entry)
 		for i = 1, #entry.Skeleton do
-			if entry.Skeleton[i] then
-				entry.Skeleton[i].Visible = false
-			end
+			if entry.Skeleton[i] then entry.Skeleton[i].Visible = false end
 		end
 	end
-
-	-- =========================================================================
-	-- SILENT & AUTOFIRE LOGIC (ANY BODY PART + RELIABLE WALLCHECK + MENU GUARD)
-	-- =========================================================================
-	local SilentCachedTarget = nil
-	local SilentLastScan = 0
-	local SilentScanInterval = 0.02
-	local SilentHooking = false
-	local LastAutoFireClock = 0
-	local AutoFireBusy = false
-
-	local FastWallParams = RaycastParams.new()
-	FastWallParams.FilterType = Enum.RaycastFilterType.Exclude
-	FastWallParams.IgnoreWater = true
-
-	local BodyPartCandidates = {
-		"Head",
-		"UpperTorso",
-		"Torso",
-		"HumanoidRootPart",
-		"LowerTorso",
-		"LeftUpperArm",
-		"Left Arm",
-		"RightUpperArm",
-		"Right Arm",
-		"LeftUpperLeg",
-		"Left Leg",
-		"RightUpperLeg",
-		"Right Leg",
-	}
 
 	local function IsToggleOn(name)
 		local t = Library.Toggles and Library.Toggles[name]
@@ -2985,106 +3892,81 @@ local function Launch()
 
 	local function GetOpt(name, fallback)
 		local o = Library.Options and Library.Options[name]
-		if o and o.Value ~= nil then
-			return o.Value
-		end
+		if o and o.Value ~= nil then return o.Value end
 		return fallback
+	end
+
+	local function GetFovCenterForMode(cam, mode)
+		local viewport = cam.ViewportSize
+		local center = Vector2.new(viewport.X * 0.5, viewport.Y * 0.5)
+		if tostring(mode) == "Camera" then return center end
+		local mouseLoc = UserInputService:GetMouseLocation()
+		return (mouseLoc.X > 0 or mouseLoc.Y > 0) and mouseLoc or center
+	end
+
+	local function PassesHitChance()
+		local chance = tonumber(GetOpt("SilentHitChance", 100)) or 100
+		if chance >= 100 then return true end
+		if chance <= 0 then return false end
+		return (math.random() * 100) <= chance
 	end
 
 	local function IsKeyPickerTriggered(pickerName)
 		local kp = Library.Options and Library.Options[pickerName]
-		if not kp or kp.Key == "None" then
-			return true
-		end
-		if kp.Mode == "Toggle" then
-			return kp.Toggled == true
-		end
+		if not kp or kp.Key == "None" then return true end
+		if kp.Mode == "Toggle" then return kp.Toggled == true end
 		local key = tostring(kp.Key)
-		if key == "MouseButton1" then
-			return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
-		elseif key == "MouseButton2" then
-			return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
-		elseif key == "MouseButton3" then
-			return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton3)
-		end
-		local ok, enumItem = pcall(function()
-			return Enum.KeyCode[key]
-		end)
+		if key == "MouseButton1" then return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
+		elseif key == "MouseButton2" then return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
+		elseif key == "MouseButton3" then return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton3) end
+		local ok, enumItem = pcall(function() return Enum.KeyCode[key] end)
 		return ok and enumItem and UserInputService:IsKeyDown(enumItem) or false
 	end
 
-	local function PassesCombatChecks(plr, char, hum)
-		if not plr or plr == LocalPlayer or not char or not hum then
-			return false
-		end
-		if Library:IsWhitelisted(plr) then
-			return false
-		end
-		if IsToggleOn("AimCheckDead") and (hum.Health <= 0 or hum:GetState() == Enum.HumanoidStateType.Dead) then
-			return false
-		end
-		if IsToggleOn("AimCheckTeam") and LocalPlayer.Team and plr.Team == LocalPlayer.Team then
-			return false
-		end
+	local function PassesCombatChecks(plr, char, hum, ignoreWallCheck, ignoreVehicleCheck)
+		if not plr or plr == LocalPlayer or not char or not hum then return false end
+		if Library:IsWhitelisted(plr) then return false end
+		if IsToggleOn("AimCheckDead") and (hum.Health <= 0 or hum:GetState() == Enum.HumanoidStateType.Dead) then return false end
+		if IsToggleOn("AimCheckTeam") and LocalPlayer.Team and plr.Team == LocalPlayer.Team then return false end
 
 		local needFF = IsToggleOn("AimCheckForceField")
 		local needInv = IsToggleOn("AimCheckInvisible")
-		local needVeh = IsToggleOn("AimCheckVehicle")
+		local needVeh = (not ignoreVehicleCheck) and IsToggleOn("AimCheckVehicle")
 
 		if needFF or needInv or needVeh then
 			local state = GetCachedCharState(char, hum)
-			if needFF and state.forceField then
-				return false
-			end
-			if needInv and state.invisible then
-				return false
-			end
-			if needVeh and state.inVehicle then
-				return false
-			end
+			if needFF and state.forceField then return false end
+			if needInv and state.invisible then return false end
+			if needVeh and state.inVehicle then return false end
 		end
-
 		return true
 	end
 
-	local function IsFastPartVisible(cam, char, part)
-		if not IsToggleOn("AimCheckWall") then
-			return true
-		end
+	local function IsFastPartVisible(cam, char, part, bypassWall)
+		if bypassWall or not IsToggleOn("AimCheckWall") then return true end
 		local origin = cam.CFrame.Position
 		local delta = part.Position - origin
 		local dist = delta.Magnitude
-		if dist <= 0.1 then
-			return true
-		end
+		if dist <= 0.1 then return true end
 		local dir = delta.Unit * dist
 
 		local excludes = { cam }
-		if LocalPlayer.Character then
-			table.insert(excludes, LocalPlayer.Character)
-		end
-		FastWallParams.FilterDescendantsInstances = excludes
+		if LocalPlayer.Character then table.insert(excludes, LocalPlayer.Character) end
+		RT.FastWallParams.FilterDescendantsInstances = excludes
 
-		local curOrigin = origin
-		local remaining = dir
+		local curOrigin, remaining = origin, dir
 		for _ = 1, 6 do
-			local hit = workspace:Raycast(curOrigin, remaining, FastWallParams)
-			if not hit or not hit.Instance then
-				return true
-			end
+			local hit = workspace:Raycast(curOrigin, remaining, RT.FastWallParams)
+			if not hit or not hit.Instance then return true end
 			local inst = hit.Instance
-			if inst == char or inst:IsDescendantOf(char) then
-				return true
-			end
+			if inst == char or inst:IsDescendantOf(char) then return true end
 			if inst:IsA("BasePart") and (not inst.CanCollide or inst.Transparency >= 0.85 or inst.LocalTransparencyModifier >= 0.85) then
 				table.insert(excludes, inst)
-				FastWallParams.FilterDescendantsInstances = excludes
+				RT.FastWallParams.FilterDescendantsInstances = excludes
 				local stepVec = (hit.Position - curOrigin) + (remaining.Unit * 0.04)
 				curOrigin = curOrigin + stepVec
 				remaining = (origin + dir) - curOrigin
-				if remaining.Magnitude <= 0.1 then
-					return true
-				end
+				if remaining.Magnitude <= 0.1 then return true end
 			else
 				return false
 			end
@@ -3094,20 +3976,14 @@ local function Launch()
 
 	local function GetCharacterBodyParts(char)
 		local parts = {}
-		if not char then
-			return parts
-		end
-		for _, name in ipairs(BodyPartCandidates) do
+		if not char then return parts end
+		for _, name in ipairs(RT.BodyPartCandidates) do
 			local p = char:FindFirstChild(name)
-			if p and p:IsA("BasePart") then
-				table.insert(parts, p)
-			end
+			if p and p:IsA("BasePart") then table.insert(parts, p) end
 		end
 		if #parts == 0 then
 			for _, obj in ipairs(char:GetChildren()) do
-				if obj:IsA("BasePart") then
-					table.insert(parts, obj)
-				end
+				if obj:IsA("BasePart") then table.insert(parts, obj) end
 			end
 		end
 		return parts
@@ -3125,90 +4001,58 @@ local function Launch()
 
 	local function GetSilentTarget()
 		local now = os.clock()
-		if (now - SilentLastScan) < SilentScanInterval then
-			if SilentCachedTarget and SilentCachedTarget.Parent then
-				return SilentCachedTarget
-			end
+		if (now - RT.SilentLastScan) < RT.SilentScanInterval and RT.SilentCachedTarget and RT.SilentCachedTarget.Parent then
+			return RT.SilentCachedTarget
 		end
-		SilentLastScan = now
-		SilentCachedTarget = nil
+		RT.SilentLastScan = now
+		RT.SilentCachedTarget = nil
 
-		if not IsToggleOn("SilentEnabled") or not IsKeyPickerTriggered("SilentKey") then
-			return nil
-		end
-
+		if not IsToggleOn("SilentEnabled") or not IsKeyPickerTriggered("SilentKey") then return nil end
 		local cam = workspace.CurrentCamera
-		if not cam then
-			return nil
-		end
+		if not cam then return nil end
 
-		local viewport = cam.ViewportSize
-		local center = Vector2.new(viewport.X * 0.5, viewport.Y * 0.5)
-		local mouseLoc = UserInputService:GetMouseLocation()
-		local refPos = (mouseLoc.X > 0 or mouseLoc.Y > 0) and mouseLoc or center
-		local maxFov = tonumber(GetOpt("SilentFovRadius", 140)) or 140
-
+		local magicBullet = IsToggleOn("SilentMagicBullet")
+		local ignoreVehicle = IsToggleOn("AimCheckVehicle")
+		local refPos = GetFovCenterForMode(cam, GetOpt("SilentFovOrigin", "Camera"))
+		local bestDist = tonumber(GetOpt("SilentFovRadius", 140)) or 140
 		local bestPart = nil
-		local bestDist = maxFov
 
 		for _, plr in ipairs(Players:GetPlayers()) do
 			local char = plr.Character
 			local hum = char and char:FindFirstChildOfClass("Humanoid")
-			if not PassesCombatChecks(plr, char, hum) then
-				continue
-			end
-
-			local part = ResolveSilentPart(char)
-			if not part or not part:IsA("BasePart") then
-				continue
-			end
-
-			local sp, onScreen = cam:WorldToViewportPoint(part.Position)
-			if not onScreen or sp.Z <= 0 then
-				continue
-			end
-
-			local d = (Vector2.new(sp.X, sp.Y) - refPos).Magnitude
-			if d <= bestDist then
-				if IsFastPartVisible(cam, char, part) then
-					bestDist = d
-					bestPart = part
+			if PassesCombatChecks(plr, char, hum, magicBullet, ignoreVehicle) then
+				local part = ResolveSilentPart(char)
+				if part and part:IsA("BasePart") then
+					local sp, onScreen = cam:WorldToViewportPoint(part.Position)
+					if onScreen and sp.Z > 0 then
+						local d = (Vector2.new(sp.X, sp.Y) - refPos).Magnitude
+						if d <= bestDist and IsFastPartVisible(cam, char, part, magicBullet) then
+							bestDist, bestPart = d, part
+						end
+					end
 				end
 			end
 		end
 
-		SilentCachedTarget = bestPart
+		RT.SilentCachedTarget = bestPart
 		return bestPart
 	end
 
 	local function GetSilentDirection(origin, length)
-		if SilentHooking then
-			return nil
-		end
-		SilentHooking = true
+		if RT.SilentHooking then return nil end
+		RT.SilentHooking = true
 		local ok, part = pcall(GetSilentTarget)
-		SilentHooking = false
-		if not ok or not part or not part.Parent then
-			return nil
-		end
+		RT.SilentHooking = false
+		if not ok or not part or not part.Parent or not PassesHitChance() then return nil end
 		local dir = part.Position - origin
-		if dir.Magnitude <= 0.0001 then
-			return nil
-		end
-		return dir.Unit * (length or 1000)
+		return dir.Magnitude > 0.0001 and (dir.Unit * (length or 1000)) or nil
 	end
 
 	local function HasAutoFireTarget()
 		local cam = workspace.CurrentCamera
-		if not cam then
-			return false
-		end
-
+		if not cam then return false end
 		local noFov = IsToggleOn("AutoFireNoFov")
-		local viewport = cam.ViewportSize
-		local center = Vector2.new(viewport.X * 0.5, viewport.Y * 0.5)
-		local mouseLoc = UserInputService:GetMouseLocation()
-		local refPos = (mouseLoc.X > 0 or mouseLoc.Y > 0) and mouseLoc or center
+		local refPos = GetFovCenterForMode(cam, GetOpt("SilentFovOrigin", "Camera"))
 		local fovRadius = tonumber(GetOpt("SilentFovRadius", 140)) or 140
 		local hasSilentFov = IsToggleOn("SilentEnabled") and IsToggleOn("SilentShowFov")
 		local aimRadius = hasSilentFov and fovRadius or math.max(36, fovRadius * 0.3)
@@ -3216,82 +4060,55 @@ local function Launch()
 		for _, plr in ipairs(Players:GetPlayers()) do
 			local char = plr.Character
 			local hum = char and char:FindFirstChildOfClass("Humanoid")
-			if not PassesCombatChecks(plr, char, hum) then
-				continue
-			end
-
-			local bodyParts = GetCharacterBodyParts(char)
-			for _, part in ipairs(bodyParts) do
-				if noFov then
-					if IsFastPartVisible(cam, char, part) then
-						return true
-					end
-				else
-					local sp, onScreen = cam:WorldToViewportPoint(part.Position)
-					if onScreen and sp.Z > 0 then
-						local d = (Vector2.new(sp.X, sp.Y) - refPos).Magnitude
-						if d <= aimRadius and IsFastPartVisible(cam, char, part) then
+			if PassesCombatChecks(plr, char, hum, false, false) then
+				for _, part in ipairs(GetCharacterBodyParts(char)) do
+					if noFov then
+						if IsFastPartVisible(cam, char, part, false) then return true end
+					else
+						local sp, onScreen = cam:WorldToViewportPoint(part.Position)
+						if onScreen and sp.Z > 0 and (Vector2.new(sp.X, sp.Y) - refPos).Magnitude <= aimRadius and IsFastPartVisible(cam, char, part, false) then
 							return true
 						end
 					end
 				end
 			end
 		end
-
 		return false
 	end
 
 	local function SimulateClickOnce()
 		local m = UserInputService:GetMouseLocation()
-		local x = (m.X > 0) and m.X or 500
-		local y = (m.Y > 0) and m.Y or 500
-
+		local x, y = (m.X > 0) and m.X or 500, (m.Y > 0) and m.Y or 500
 		if typeof(mouse1press) == "function" and typeof(mouse1release) == "function" then
 			pcall(mouse1press)
 			task.wait(0.015)
 			pcall(mouse1release)
 			return
 		end
-
 		if typeof(mouse1click) == "function" then
 			pcall(mouse1click)
 			return
 		end
-
 		pcall(function()
 			VirtualInputManager:SendMouseButtonEvent(x, y, 0, true, game, 1)
 			task.wait(0.015)
 			VirtualInputManager:SendMouseButtonEvent(x, y, 0, false, game, 1)
 		end)
-
 		local tool = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Tool")
-		if tool then
-			pcall(function()
-				tool:Activate()
-			end)
-		end
+		if tool then pcall(function() tool:Activate() end) end
 	end
 
 	local function UpdateAutoFire()
-		if Library.Unloaded or Library.Visible or not IsToggleOn("AutoFireEnabled") or AutoFireBusy then
-			return
-		end
-		if not HasAutoFireTarget() then
-			return
-		end
-
-		local delayMs = tonumber(GetOpt("AutoFireDelay", 0)) or 0
-		local delaySec = math.max(0.02, delayMs / 1000)
+		if Library.Unloaded or Library.Visible or not IsToggleOn("AutoFireEnabled") or RT.AutoFireBusy then return end
+		if not HasAutoFireTarget() then return end
+		local delaySec = math.max(0.02, (tonumber(GetOpt("AutoFireDelay", 0)) or 0) / 1000)
 		local now = os.clock()
-		if (now - LastAutoFireClock) < delaySec then
-			return
-		end
-
-		LastAutoFireClock = now
-		AutoFireBusy = true
+		if (now - RT.LastAutoFireClock) < delaySec then return end
+		RT.LastAutoFireClock = now
+		RT.AutoFireBusy = true
 		task.spawn(function()
 			pcall(SimulateClickOnce)
-			AutoFireBusy = false
+			RT.AutoFireBusy = false
 		end)
 	end
 
@@ -3301,40 +4118,48 @@ local function Launch()
 		if mt and oldNamecall and setreadonly and newcclosure and getnamecallmethod then
 			setreadonly(mt, false)
 			mt.__namecall = newcclosure(function(self, ...)
-				if Library.Unloaded or SilentHooking or not IsToggleOn("SilentEnabled") then
+				if Library.Unloaded or RT.SilentHooking or not IsToggleOn("SilentEnabled") then
 					return oldNamecall(self, ...)
 				end
-
 				local method = getnamecallmethod()
+				local magicBullet = IsToggleOn("SilentMagicBullet")
 				if method == "Raycast" and self == workspace then
-					local origin, direction = ...
+					local origin, direction, rayParams = ...
 					if typeof(origin) == "Vector3" and typeof(direction) == "Vector3" then
 						local newDir = GetSilentDirection(origin, direction.Magnitude)
 						if newDir then
-							local rest = select(3, ...)
-							return oldNamecall(self, origin, newDir, rest)
+							if magicBullet and typeof(rayParams) == "RaycastParams" then
+								local filterList = {}
+								for _, item in ipairs(rayParams.FilterDescendantsInstances) do table.insert(filterList, item) end
+								for _, child in ipairs(workspace:GetChildren()) do
+									if child ~= workspace.CurrentCamera and not Players:GetPlayerFromCharacter(child) then
+										table.insert(filterList, child)
+									end
+								end
+								local patched = RaycastParams.new()
+								patched.FilterType = Enum.RaycastFilterType.Exclude
+								patched.FilterDescendantsInstances = filterList
+								patched.IgnoreWater = rayParams.IgnoreWater
+								patched.CollisionGroup = rayParams.CollisionGroup
+								return oldNamecall(self, origin, newDir, patched)
+							end
+							return oldNamecall(self, origin, newDir, select(3, ...))
 						end
 					end
 				elseif (method == "FindPartOnRay" or method == "FindPartOnRayWithIgnoreList" or method == "FindPartOnRayWithWhitelist") and self == workspace then
 					local ray = ...
 					if typeof(ray) == "Ray" then
 						local newDir = GetSilentDirection(ray.Origin, ray.Direction.Magnitude)
-						if newDir then
-							local rest = select(2, ...)
-							return oldNamecall(self, Ray.new(ray.Origin, newDir), rest)
-						end
+						if newDir then return oldNamecall(self, Ray.new(ray.Origin, newDir), select(2, ...)) end
 					end
 				elseif (method == "ScreenPointToRay" or method == "ViewportPointToRay") and self == workspace.CurrentCamera then
 					local ray = oldNamecall(self, ...)
 					if typeof(ray) == "Ray" then
 						local newDir = GetSilentDirection(ray.Origin, 1000)
-						if newDir then
-							return Ray.new(ray.Origin, newDir)
-						end
+						if newDir then return Ray.new(ray.Origin, newDir) end
 					end
 					return ray
 				end
-
 				return oldNamecall(self, ...)
 			end)
 			setreadonly(mt, true)
@@ -3342,40 +4167,27 @@ local function Launch()
 	end)
 
 	local function StopAllEsp()
-		for plr, entry in pairs(VisualObjects) do
+		for plr, entry in pairs(RT.VisualObjects) do
 			HideVisual(entry)
 			RemoveChamsForPlayer(plr)
 		end
 		RestoreAllChamsParts()
 		HideCrosshair()
-		UpdateFovDisplay(false, Vector2.zero, 0, 32, Color3.new(1, 1, 1), false)
-		UpdateSilentFovDisplay(false, Vector2.zero, 0, 32, Color3.new(1, 1, 1), false)
-		if KeybindListFrame then
-			pcall(function()
-				KeybindListFrame.Visible = false
-			end)
-		end
+		HideSnaplines()
+		UpdateFovDisplay(false, Vector2.zero, 0, 32, Color3.new(1, 1, 1), false, false, Color3.new(1, 1, 1))
+		UpdateSilentFovDisplay(false, Vector2.zero, 0, 32, Color3.new(1, 1, 1), false, false, Color3.new(1, 1, 1))
+		if RT.KeybindListFrame then pcall(function() RT.KeybindListFrame.Visible = false end) end
 	end
 
 	local function IsAimbotTriggered()
 		local kp = Library.Options.AimbotKey
-		if not kp or kp.Key == "None" then
-			return true
-		end
-		if kp.Mode == "Toggle" then
-			return kp.Toggled == true
-		end
+		if not kp or kp.Key == "None" then return true end
+		if kp.Mode == "Toggle" then return kp.Toggled == true end
 		local key = tostring(kp.Key)
-		if key == "MouseButton1" then
-			return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
-		elseif key == "MouseButton2" then
-			return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
-		elseif key == "MouseButton3" then
-			return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton3)
-		end
-		local ok, enumItem = pcall(function()
-			return Enum.KeyCode[key]
-		end)
+		if key == "MouseButton1" then return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
+		elseif key == "MouseButton2" then return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
+		elseif key == "MouseButton3" then return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton3) end
+		local ok, enumItem = pcall(function() return Enum.KeyCode[key] end)
 		return ok and enumItem and UserInputService:IsKeyDown(enumItem) or false
 	end
 
@@ -3383,30 +4195,21 @@ local function Launch()
 		local origin = cam.CFrame.Position
 		local delta = part.Position - origin
 		local dist = delta.Magnitude
-		if dist <= 0.05 then
-			return true
-		end
+		if dist <= 0.05 then return true end
 		local dir = delta.Unit * dist
 
 		local rayParams = RaycastParams.new()
 		rayParams.FilterType = Enum.RaycastFilterType.Exclude
 		rayParams.IgnoreWater = true
 		local excludes = {}
-		if LocalPlayer.Character then
-			table.insert(excludes, LocalPlayer.Character)
-		end
-		if char then
-			table.insert(excludes, char)
-		end
+		if LocalPlayer.Character then table.insert(excludes, LocalPlayer.Character) end
+		if char then table.insert(excludes, char) end
 		rayParams.FilterDescendantsInstances = excludes
 
-		local curOrigin = origin
-		local remaining = dir
+		local curOrigin, remaining = origin, dir
 		for _ = 1, 6 do
 			local hit = workspace:Raycast(curOrigin, remaining, rayParams)
-			if not hit then
-				return true
-			end
+			if not hit then return true end
 			local inst = hit.Instance
 			if inst and inst:IsA("BasePart") and (not inst.CanCollide or inst.Transparency >= 1) then
 				table.insert(excludes, inst)
@@ -3414,9 +4217,7 @@ local function Launch()
 				local advance = (hit.Position - curOrigin) + (remaining.Unit * 0.02)
 				remaining = (origin + dir) - (curOrigin + advance)
 				curOrigin = curOrigin + advance
-				if remaining.Magnitude <= 0.05 then
-					return true
-				end
+				if remaining.Magnitude <= 0.05 then return true end
 			else
 				return false
 			end
@@ -3436,49 +4237,32 @@ local function Launch()
 				char:FindFirstChild("RightFoot") or char:FindFirstChild("Right Leg") or char:FindFirstChild("RightLowerLeg"),
 			}
 			for _, part in ipairs(candidates) do
-				if part and part:IsA("BasePart") then
-					if not checkWall or IsPartVisibleFromCamera(cam, char, part) then
-						return part
-					end
+				if part and part:IsA("BasePart") and (not checkWall or IsPartVisibleFromCamera(cam, char, part)) then
+					return part
 				end
 			end
 			return nil
 		end
 
 		local part = char:FindFirstChild(targetMode) or char:FindFirstChild("Head") or char:FindFirstChild("HumanoidRootPart")
-		if part and part:IsA("BasePart") then
-			if checkWall and not IsPartVisibleFromCamera(cam, char, part) then
-				return nil
-			end
+		if part and part:IsA("BasePart") and (not checkWall or IsPartVisibleFromCamera(cam, char, part)) then
 			return part
 		end
 		return nil
 	end
 
 	local function GetBestAimbotTarget(cam, refPos, radius)
-		local bestPart
-		local bestDist = radius
-
+		local bestPart, bestDist = nil, radius
 		for _, plr in ipairs(Players:GetPlayers()) do
 			if plr ~= LocalPlayer and not Library:IsWhitelisted(plr) then
 				local char = plr.Character
 				local hum = char and char:FindFirstChildOfClass("Humanoid")
 				if char and hum then
-					if Library.Toggles.AimCheckDead and Library.Toggles.AimCheckDead.Value and hum.Health <= 0 then
-						continue
-					end
-					if Library.Toggles.AimCheckTeam and Library.Toggles.AimCheckTeam.Value and LocalPlayer.Team and plr.Team == LocalPlayer.Team then
-						continue
-					end
-					if Library.Toggles.AimCheckForceField and Library.Toggles.AimCheckForceField.Value and GetCachedCharState(char, hum).forceField then
-						continue
-					end
-					if Library.Toggles.AimCheckInvisible and Library.Toggles.AimCheckInvisible.Value and GetCachedCharState(char, hum).invisible then
-						continue
-					end
-					if Library.Toggles.AimCheckVehicle and Library.Toggles.AimCheckVehicle.Value and GetCachedCharState(char, hum).inVehicle then
-						continue
-					end
+					if Library.Toggles.AimCheckDead and Library.Toggles.AimCheckDead.Value and hum.Health <= 0 then continue end
+					if Library.Toggles.AimCheckTeam and Library.Toggles.AimCheckTeam.Value and LocalPlayer.Team and plr.Team == LocalPlayer.Team then continue end
+					if Library.Toggles.AimCheckForceField and Library.Toggles.AimCheckForceField.Value and GetCachedCharState(char, hum).forceField then continue end
+					if Library.Toggles.AimCheckInvisible and Library.Toggles.AimCheckInvisible.Value and GetCachedCharState(char, hum).invisible then continue end
+					if Library.Toggles.AimCheckVehicle and Library.Toggles.AimCheckVehicle.Value and GetCachedCharState(char, hum).inVehicle then continue end
 
 					local part = ResolveAimbotPart(cam, char)
 					if part then
@@ -3486,8 +4270,7 @@ local function Launch()
 						if onScreen and screenPos.Z > 0 then
 							local d = (Vector2.new(screenPos.X, screenPos.Y) - refPos).Magnitude
 							if d <= bestDist then
-								bestDist = d
-								bestPart = part
+								bestDist, bestPart = d, part
 							end
 						end
 					end
@@ -3497,9 +4280,30 @@ local function Launch()
 		return bestPart
 	end
 
+	local function UpdateSnaplinePair(lineMain, lineOut, enabled, fromPos, targetPart, cam, color, outlineEnabled)
+		if not enabled or not targetPart or not targetPart.Parent then
+			if lineMain then lineMain.Visible = false end
+			if lineOut then lineOut.Visible = false end
+			return
+		end
+		local sp, onScreen = cam:WorldToViewportPoint(targetPart.Position)
+		if not onScreen or sp.Z <= 0 then
+			if lineMain then lineMain.Visible = false end
+			if lineOut then lineOut.Visible = false end
+			return
+		end
+		local dest = Vector2.new(sp.X, sp.Y)
+		if lineOut then
+			lineOut.Visible = outlineEnabled
+			if outlineEnabled then lineOut.From, lineOut.To, lineOut.Color = fromPos, dest, Color3.new(0, 0, 0) end
+		end
+		if lineMain then
+			lineMain.Visible, lineMain.From, lineMain.To, lineMain.Color = true, fromPos, dest, color
+		end
+	end
+
 	local function UpdateCrosshair(dt, originPos, outlineEnabled)
-		local enabled = Library.Toggles.CrosshairEnabled and Library.Toggles.CrosshairEnabled.Value
-		if not enabled then
+		if not (Library.Toggles.CrosshairEnabled and Library.Toggles.CrosshairEnabled.Value) then
 			HideCrosshair()
 			return
 		end
@@ -3513,33 +4317,29 @@ local function Launch()
 		local spinEnabled = Library.Toggles.CrosshairSpin and Library.Toggles.CrosshairSpin.Value
 		local spinSpeed = (Library.Options.CrosshairSpinSpeed and Library.Options.CrosshairSpinSpeed.Value) or 4
 
-		if spinEnabled then
-			CrosshairSpinAngle += spinSpeed * dt
-		else
-			CrosshairSpinAngle = 0
-		end
+		if spinEnabled then RT.CrosshairSpinAngle += spinSpeed * dt else RT.CrosshairSpinAngle = 0 end
 
 		for i = 1, 4 do
-			local baseAngle = CrosshairSpinAngle + ((i - 1) * (math.pi * 0.5))
+			local baseAngle = RT.CrosshairSpinAngle + ((i - 1) * (math.pi * 0.5))
 			local dir = Vector2.new(math.cos(baseAngle), math.sin(baseAngle))
 			local pStart = originPos + (dir * radius)
 			local pEnd = originPos + (dir * (radius + length))
 
-			if CrosshairOutlines[i] then
-				CrosshairOutlines[i].Visible = outlineEnabled
+			if RT.CrosshairOutlines[i] then
+				RT.CrosshairOutlines[i].Visible = outlineEnabled
 				if outlineEnabled then
-					CrosshairOutlines[i].Thickness = width + 2
-					CrosshairOutlines[i].From = pStart
-					CrosshairOutlines[i].To = pEnd
-					CrosshairOutlines[i].Color = Color3.new(0, 0, 0)
+					RT.CrosshairOutlines[i].Thickness = width + 2
+					RT.CrosshairOutlines[i].From = pStart
+					RT.CrosshairOutlines[i].To = pEnd
+					RT.CrosshairOutlines[i].Color = Color3.new(0, 0, 0)
 				end
 			end
-			if CrosshairLines[i] then
-				CrosshairLines[i].Visible = true
-				CrosshairLines[i].Thickness = width
-				CrosshairLines[i].From = pStart
-				CrosshairLines[i].To = pEnd
-				CrosshairLines[i].Color = mainColor
+			if RT.CrosshairLines[i] then
+				RT.CrosshairLines[i].Visible = true
+				RT.CrosshairLines[i].Thickness = width
+				RT.CrosshairLines[i].From = pStart
+				RT.CrosshairLines[i].To = pEnd
+				RT.CrosshairLines[i].Color = mainColor
 			end
 		end
 
@@ -3562,46 +4362,35 @@ local function Launch()
 
 		local wmPos = originPos + Vector2.new(-20, radius + length + 8)
 		if CrosshairTextGg then
-			CrosshairTextGg.Visible = true
-			CrosshairTextGg.Size = 18
-			CrosshairTextGg.Position = wmPos
-			CrosshairTextGg.Color = Color3.fromRGB(255, 255, 255)
+			CrosshairTextGg.Visible, CrosshairTextGg.Size, CrosshairTextGg.Position, CrosshairTextGg.Color = true, 18, wmPos, Color3.fromRGB(255, 255, 255)
 		end
 		if CrosshairTextEz then
-			CrosshairTextEz.Visible = true
-			CrosshairTextEz.Size = 18
-			CrosshairTextEz.Position = wmPos + Vector2.new(21, 0)
-			CrosshairTextEz.Color = mainColor
+			CrosshairTextEz.Visible, CrosshairTextEz.Size, CrosshairTextEz.Position, CrosshairTextEz.Color = true, 18, wmPos + Vector2.new(21, 0), mainColor
 		end
 	end
 
 	Library:Connect(Players.PlayerRemoving, function(plr)
-		if plr.Character then
-			CombatCheckCache[plr.Character] = nil
-		end
-		local entry = VisualObjects[plr]
+		if plr.Character then RT.CombatCheckCache[plr.Character] = nil end
+		local entry = RT.VisualObjects[plr]
 		if entry then
 			DestroyVisual(entry)
-			VisualObjects[plr] = nil
+			RT.VisualObjects[plr] = nil
 		end
 		RemoveChamsForPlayer(plr)
 	end)
 
 	Library:Connect(RunService.RenderStepped, function(dt)
-		if Library.Unloaded then
-			return
-		end
+		if Library.Unloaded then return end
 		RefreshKeybindPanel()
 
 		local cam = workspace.CurrentCamera
-		if not cam then
-			return
-		end
+		if not cam then return end
 
 		local viewport = cam.ViewportSize
 		local center = Vector2.new(viewport.X * 0.5, viewport.Y * 0.5)
 		local mouseLoc = UserInputService:GetMouseLocation()
-		local aimRef = (mouseLoc.X > 0 or mouseLoc.Y > 0) and mouseLoc or center
+		local aimbotRef = GetFovCenterForMode(cam, GetOpt("AimbotMode", "Camera"))
+		local silentRef = GetFovCenterForMode(cam, GetOpt("SilentFovOrigin", "Camera"))
 		local crosshairOriginMode = (Library.Options.CrosshairOrigin and Library.Options.CrosshairOrigin.Value) or "Mouse"
 		local crosshairRef = (crosshairOriginMode == "Center") and center or ((mouseLoc.X > 0 or mouseLoc.Y > 0) and mouseLoc or center)
 		local fovRadius = (Library.Options.AimbotFovRadius and Library.Options.AimbotFovRadius.Value) or 140
@@ -3610,49 +4399,56 @@ local function Launch()
 
 		UpdateCrosshair(dt, crosshairRef, outlineEnabled)
 
-		local showFov = Library.Toggles.AimbotEnabled and Library.Toggles.AimbotEnabled.Value and Library.Toggles.AimbotShowFov and Library.Toggles.AimbotShowFov.Value
-		local fovColor = (Library.Options.AimbotFovColor and Library.Options.AimbotFovColor.Value) or Color3.new(1, 1, 1)
-		UpdateFovDisplay(showFov == true, aimRef, fovRadius, fovSegments, fovColor, outlineEnabled)
+		UpdateFovDisplay(
+			Library.Toggles.AimbotEnabled and Library.Toggles.AimbotEnabled.Value and Library.Toggles.AimbotShowFov and Library.Toggles.AimbotShowFov.Value == true,
+			aimbotRef, fovRadius, fovSegments,
+			(Library.Options.AimbotFovColor and Library.Options.AimbotFovColor.Value) or Color3.new(1, 1, 1),
+			outlineEnabled, IsToggleOn("AimbotFillFov"), GetOpt("AimbotFillColor", Color3.fromRGB(129, 74, 160))
+		)
 
-		local showSilentFov = IsToggleOn("SilentEnabled") and IsToggleOn("SilentShowFov")
-		local silentFovRadius = tonumber(GetOpt("SilentFovRadius", 140)) or 140
-		local silentFovSegments = tonumber(GetOpt("SilentFovSegments", 32)) or 32
-		local silentFovColor = GetOpt("SilentFovColor", Color3.new(1, 1, 1))
-		UpdateSilentFovDisplay(showSilentFov == true, aimRef, silentFovRadius, silentFovSegments, silentFovColor, outlineEnabled)
+		UpdateSilentFovDisplay(
+			IsToggleOn("SilentEnabled") and IsToggleOn("SilentShowFov"),
+			silentRef, tonumber(GetOpt("SilentFovRadius", 140)) or 140, tonumber(GetOpt("SilentFovSegments", 32)) or 32,
+			GetOpt("SilentFovColor", Color3.new(1, 1, 1)),
+			outlineEnabled, IsToggleOn("SilentFillFov"), GetOpt("SilentFillColor", Color3.fromRGB(129, 74, 160))
+		)
 
 		pcall(UpdateAutoFire)
 
-		if Library.Toggles.AimbotEnabled and Library.Toggles.AimbotEnabled.Value and IsAimbotTriggered() then
-			local aimTarget = GetBestAimbotTarget(cam, aimRef, fovRadius)
-			if aimTarget then
-				local predPct = (Library.Options.AimbotPrediction and Library.Options.AimbotPrediction.Value) or 0
-				local predTime = (predPct / 100) * 0.25
-				local aimPos = aimTarget.Position + (aimTarget.AssemblyLinearVelocity * predTime)
+		local currentAimTarget = nil
+		if Library.Toggles.AimbotEnabled and Library.Toggles.AimbotEnabled.Value then
+			currentAimTarget = GetBestAimbotTarget(cam, aimbotRef, fovRadius)
+			if currentAimTarget and IsAimbotTriggered() then
+				local predTime = (((Library.Options.AimbotPrediction and Library.Options.AimbotPrediction.Value) or 0) / 100) * 0.25
+				local aimPos = currentAimTarget.Position + (currentAimTarget.AssemblyLinearVelocity * predTime)
 				local smooth = (Library.Options.AimbotSmooth and Library.Options.AimbotSmooth.Value) or 0
 				local mode = (Library.Options.AimbotMode and Library.Options.AimbotMode.Value) or "Camera"
 
 				if mode == "Mouse" then
 					local screenTarget, onScreen = cam:WorldToViewportPoint(aimPos)
 					if onScreen and screenTarget.Z > 0 then
-						local divisor = math.max(1, smooth)
-						local delta = (Vector2.new(screenTarget.X, screenTarget.Y) - mouseLoc) / divisor
-						if typeof(mousemoverel) == "function" then
-							pcall(mousemoverel, delta.X, delta.Y)
-						end
+						local delta = (Vector2.new(screenTarget.X, screenTarget.Y) - mouseLoc) / math.max(1, smooth)
+						if typeof(mousemoverel) == "function" then pcall(mousemoverel, delta.X, delta.Y) end
 					end
 				else
 					local goal = CFrame.new(cam.CFrame.Position, aimPos)
-					if smooth <= 0 then
-						cam.CFrame = goal
-					else
-						cam.CFrame = cam.CFrame:Lerp(goal, 1 / smooth)
-					end
+					cam.CFrame = smooth <= 0 and goal or cam.CFrame:Lerp(goal, 1 / smooth)
 				end
 			end
 		end
 
+		UpdateSnaplinePair(
+			SnaplineAimbotMain, SnaplineAimbotOutline, IsToggleOn("SnaplineAimbot"), aimbotRef, currentAimTarget, cam,
+			GetOpt("SnaplineAimbotColor", Color3.fromRGB(255, 255, 255)), outlineEnabled
+		)
+		UpdateSnaplinePair(
+			SnaplineSilentMain, SnaplineSilentOutline, IsToggleOn("SnaplineSilent"), silentRef,
+			IsToggleOn("SilentEnabled") and GetSilentTarget() or nil, cam,
+			GetOpt("SnaplineSilentColor", Color3.fromRGB(129, 74, 160)), outlineEnabled
+		)
+
 		if not AnyEspActive() then
-			for plr, entry in pairs(VisualObjects) do
+			for plr, entry in pairs(RT.VisualObjects) do
 				HideVisual(entry)
 				RemoveChamsForPlayer(plr)
 			end
@@ -3669,10 +4465,7 @@ local function Launch()
 			local root = char and (char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso"))
 
 			if ShouldSkipPlayer(plr, char, hum) or not root then
-				local existing = VisualObjects[plr]
-				if existing then
-					HideVisual(existing)
-				end
+				if RT.VisualObjects[plr] then HideVisual(RT.VisualObjects[plr]) end
 				RemoveChamsForPlayer(plr)
 			else
 				local entry = EnsurePlayerVisual(plr)
@@ -3680,20 +4473,14 @@ local function Launch()
 				local isTarget = (plr == targetPlayer)
 
 				local function ResolveColor(optName, fallback)
-					if isTarget then
-						return targetColor
-					end
-					if teamColorEnabled and plr.Team then
-						return plr.TeamColor.Color
-					end
+					if isTarget then return targetColor end
+					if teamColorEnabled and plr.Team then return plr.TeamColor.Color end
 					local opt = Library.Options[optName]
 					return (opt and opt.Value) or fallback
 				end
 
 				if Library.Toggles.EspChams and Library.Toggles.EspChams.Value then
-					local chamsColor = ResolveColor("EspChamsColor", Color3.fromRGB(255, 255, 255))
-					local chamsType = (Library.Options.EspChamsType and Library.Options.EspChamsType.Value) or "Cleanest"
-					ApplyChamsForChar(plr, char, chamsColor, chamsType, outlineEnabled)
+					ApplyChamsForChar(plr, char, ResolveColor("EspChamsColor", Color3.fromRGB(255, 255, 255)), (Library.Options.EspChamsType and Library.Options.EspChamsType.Value) or "Cleanest", outlineEnabled)
 				else
 					RemoveChamsForPlayer(plr)
 				end
@@ -3705,29 +4492,20 @@ local function Launch()
 					local oofColor = ResolveColor("EspOofArrowColor", Color3.fromRGB(255, 255, 255))
 					local rel = cam.CFrame:PointToObjectSpace(root.Position)
 					local angle = math.atan2(rel.Y, rel.X)
-					local radius = math.min(viewport.X, viewport.Y) * 0.34
-					local tip = center + Vector2.new(math.cos(angle) * radius, -math.sin(angle) * radius)
+					local rad = math.min(viewport.X, viewport.Y) * 0.34
+					local tip = center + Vector2.new(math.cos(angle) * rad, -math.sin(angle) * rad)
 					local back = tip - Vector2.new(math.cos(angle) * 16, -math.sin(angle) * 16)
 					local perp = Vector2.new(-math.sin(angle) * 8, -math.cos(angle) * 8)
-					local p1 = tip
-					local p2 = back + perp
-					local p3 = back - perp
+					local p1, p2, p3 = tip, back + perp, back - perp
 
 					if d.OofArrowOutline then
 						d.OofArrowOutline.Visible = outlineEnabled
 						if outlineEnabled then
-							d.OofArrowOutline.PointA = p1
-							d.OofArrowOutline.PointB = p2
-							d.OofArrowOutline.PointC = p3
-							d.OofArrowOutline.Color = Color3.new(0, 0, 0)
+							d.OofArrowOutline.PointA, d.OofArrowOutline.PointB, d.OofArrowOutline.PointC, d.OofArrowOutline.Color = p1, p2, p3, Color3.new(0, 0, 0)
 						end
 					end
 					if d.OofArrow then
-						d.OofArrow.Visible = true
-						d.OofArrow.PointA = p1
-						d.OofArrow.PointB = p2
-						d.OofArrow.PointC = p3
-						d.OofArrow.Color = oofColor
+						d.OofArrow.Visible, d.OofArrow.PointA, d.OofArrow.PointB, d.OofArrow.PointC, d.OofArrow.Color = true, p1, p2, p3, oofColor
 					end
 				else
 					if d.OofArrow then d.OofArrow.Visible = false end
@@ -3750,10 +4528,8 @@ local function Launch()
 					if d.ToolText then d.ToolText.Visible = false end
 				else
 					local head = char:FindFirstChild("Head")
-					local topWorld = head and (head.Position + Vector3.new(0, 0.85, 0)) or (root.Position + Vector3.new(0, 2.8, 0))
-					local botWorld = root.Position - Vector3.new(0, 3.1, 0)
-					local topScreen = cam:WorldToViewportPoint(topWorld)
-					local botScreen = cam:WorldToViewportPoint(botWorld)
+					local topScreen = cam:WorldToViewportPoint(head and (head.Position + Vector3.new(0, 0.85, 0)) or (root.Position + Vector3.new(0, 2.8, 0)))
+					local botScreen = cam:WorldToViewportPoint(root.Position - Vector3.new(0, 3.1, 0))
 
 					local boxH = math.max(12, math.abs(botScreen.Y - topScreen.Y))
 					local boxW = math.max(8, boxH * 0.58)
@@ -3762,8 +4538,7 @@ local function Launch()
 
 					if Library.Toggles.EspBox and Library.Toggles.EspBox.Value then
 						local boxColor = ResolveColor("EspBoxColor", Color3.new(1, 1, 1))
-						local boxType = (Library.Options.EspBoxType and Library.Options.EspBoxType.Value) or "2D"
-						if boxType == "Corner" then
+						if ((Library.Options.EspBoxType and Library.Options.EspBoxType.Value) or "2D") == "Corner" then
 							if d.BoxMain then d.BoxMain.Visible = false end
 							if d.BoxOutline then d.BoxOutline.Visible = false end
 							DrawCornerBox(entry, boxX, boxY, boxW, boxH, boxColor, outlineEnabled)
@@ -3772,16 +4547,11 @@ local function Launch()
 							if d.BoxOutline then
 								d.BoxOutline.Visible = outlineEnabled
 								if outlineEnabled then
-									d.BoxOutline.Position = Vector2.new(boxX, boxY)
-									d.BoxOutline.Size = Vector2.new(boxW, boxH)
-									d.BoxOutline.Color = Color3.new(0, 0, 0)
+									d.BoxOutline.Position, d.BoxOutline.Size, d.BoxOutline.Color = Vector2.new(boxX, boxY), Vector2.new(boxW, boxH), Color3.new(0, 0, 0)
 								end
 							end
 							if d.BoxMain then
-								d.BoxMain.Visible = true
-								d.BoxMain.Position = Vector2.new(boxX, boxY)
-								d.BoxMain.Size = Vector2.new(boxW, boxH)
-								d.BoxMain.Color = boxColor
+								d.BoxMain.Visible, d.BoxMain.Position, d.BoxMain.Size, d.BoxMain.Color = true, Vector2.new(boxX, boxY), Vector2.new(boxW, boxH), boxColor
 							end
 						end
 					else
@@ -3791,28 +4561,16 @@ local function Launch()
 					end
 
 					if Library.Toggles.EspHealthBar and Library.Toggles.EspHealthBar.Value then
-						local maxHp = math.max(1, hum.MaxHealth)
-						local ratio = math.clamp(hum.Health / maxHp, 0, 1)
+						local ratio = math.clamp(hum.Health / math.max(1, hum.MaxHealth), 0, 1)
 						local maxCol = (Library.Options.EspHealthMaxColor and Library.Options.EspHealthMaxColor.Value) or Color3.fromRGB(41, 255, 0)
 						local lowCol = (Library.Options.EspHealthLowColor and Library.Options.EspHealthLowColor.Value) or Color3.fromRGB(255, 0, 0)
-						local hpColor = isTarget and targetColor or lowCol:Lerp(maxCol, ratio)
-
-						local barW = 3
 						local barX = boxX - 6
 						local fillH = math.max(1, math.floor(boxH * ratio))
-						local fillY = boxY + (boxH - fillH)
-
 						if d.HealthOutline then
-							d.HealthOutline.Visible = true
-							d.HealthOutline.Position = Vector2.new(barX - 1, boxY - 1)
-							d.HealthOutline.Size = Vector2.new(barW + 2, boxH + 2)
-							d.HealthOutline.Color = Color3.new(0, 0, 0)
+							d.HealthOutline.Visible, d.HealthOutline.Position, d.HealthOutline.Size, d.HealthOutline.Color = true, Vector2.new(barX - 1, boxY - 1), Vector2.new(5, boxH + 2), Color3.new(0, 0, 0)
 						end
 						if d.HealthFill then
-							d.HealthFill.Visible = true
-							d.HealthFill.Position = Vector2.new(barX, fillY)
-							d.HealthFill.Size = Vector2.new(barW, fillH)
-							d.HealthFill.Color = hpColor
+							d.HealthFill.Visible, d.HealthFill.Position, d.HealthFill.Size, d.HealthFill.Color = true, Vector2.new(barX, boxY + (boxH - fillH)), Vector2.new(3, fillH), isTarget and targetColor or lowCol:Lerp(maxCol, ratio)
 						end
 					else
 						if d.HealthFill then d.HealthFill.Visible = false end
@@ -3830,10 +4588,7 @@ local function Launch()
 								local sA, visA = cam:WorldToViewportPoint(pA.Position)
 								local sB, visB = cam:WorldToViewportPoint(pB.Position)
 								if visA and visB and sA.Z > 0 and sB.Z > 0 then
-									line.Visible = true
-									line.From = Vector2.new(sA.X, sA.Y)
-									line.To = Vector2.new(sB.X, sB.Y)
-									line.Color = skelColor
+									line.Visible, line.From, line.To, line.Color = true, Vector2.new(sA.X, sA.Y), Vector2.new(sB.X, sB.Y), skelColor
 								else
 									line.Visible = false
 								end
@@ -3852,16 +4607,11 @@ local function Launch()
 							if d.HeadDotOutline then
 								d.HeadDotOutline.Visible = outlineEnabled
 								if outlineEnabled then
-									d.HeadDotOutline.Position = Vector2.new(hScreen.X, hScreen.Y)
-									d.HeadDotOutline.Radius = dotRadius + 1.5
-									d.HeadDotOutline.Color = Color3.new(0, 0, 0)
+									d.HeadDotOutline.Position, d.HeadDotOutline.Radius, d.HeadDotOutline.Color = Vector2.new(hScreen.X, hScreen.Y), dotRadius + 1.5, Color3.new(0, 0, 0)
 								end
 							end
 							if d.HeadDot then
-								d.HeadDot.Visible = true
-								d.HeadDot.Position = Vector2.new(hScreen.X, hScreen.Y)
-								d.HeadDot.Radius = dotRadius
-								d.HeadDot.Color = ResolveColor("EspHeadDotColor", Color3.fromRGB(255, 255, 255))
+								d.HeadDot.Visible, d.HeadDot.Position, d.HeadDot.Radius, d.HeadDot.Color = true, Vector2.new(hScreen.X, hScreen.Y), dotRadius, ResolveColor("EspHeadDotColor", Color3.fromRGB(255, 255, 255))
 							end
 						else
 							if d.HeadDot then d.HeadDot.Visible = false end
@@ -3874,32 +4624,19 @@ local function Launch()
 
 					if Library.Toggles.EspTracers and Library.Toggles.EspTracers.Value then
 						local tType = (Library.Options.EspTracersType and Library.Options.EspTracersType.Value) or "Mouse"
-						local origin
-						if tType == "Top" then
-							origin = Vector2.new(viewport.X * 0.5, 0)
-						elseif tType == "Middle" then
-							origin = Vector2.new(viewport.X * 0.5, viewport.Y * 0.5)
-						elseif tType == "Mouse" then
-							origin = mouseLoc
-						else
-							origin = Vector2.new(viewport.X * 0.5, viewport.Y)
-						end
+						local origin = (tType == "Top") and Vector2.new(viewport.X * 0.5, 0)
+							or (tType == "Middle") and Vector2.new(viewport.X * 0.5, viewport.Y * 0.5)
+							or (tType == "Mouse") and mouseLoc
+							or Vector2.new(viewport.X * 0.5, viewport.Y)
 						local dest = Vector2.new(boxX + boxW * 0.5, boxY + boxH)
 						local tColor = ResolveColor("EspTracersColor", Color3.new(1, 1, 1))
 
 						if d.TracerOutline then
 							d.TracerOutline.Visible = outlineEnabled
-							if outlineEnabled then
-								d.TracerOutline.From = origin
-								d.TracerOutline.To = dest
-								d.TracerOutline.Color = Color3.new(0, 0, 0)
-							end
+							if outlineEnabled then d.TracerOutline.From, d.TracerOutline.To, d.TracerOutline.Color = origin, dest, Color3.new(0, 0, 0) end
 						end
 						if d.TracerMain then
-							d.TracerMain.Visible = true
-							d.TracerMain.From = origin
-							d.TracerMain.To = dest
-							d.TracerMain.Color = tColor
+							d.TracerMain.Visible, d.TracerMain.From, d.TracerMain.To, d.TracerMain.Color = true, origin, dest, tColor
 						end
 					else
 						if d.TracerMain then d.TracerMain.Visible = false end
@@ -3921,10 +4658,7 @@ local function Launch()
 
 					if d.DistanceText then
 						if Library.Toggles.EspDistance and Library.Toggles.EspDistance.Value then
-							d.DistanceText.Visible = true
-							d.DistanceText.Text = tostring(distStuds) .. "m"
-							d.DistanceText.Position = Vector2.new(boxX + boxW * 0.5, bottomOffsetY)
-							d.DistanceText.Color = ResolveColor("EspDistanceColor", Color3.fromRGB(255, 255, 255))
+							d.DistanceText.Visible, d.DistanceText.Text, d.DistanceText.Position, d.DistanceText.Color = true, tostring(distStuds) .. "m", Vector2.new(boxX + boxW * 0.5, bottomOffsetY), ResolveColor("EspDistanceColor", Color3.fromRGB(255, 255, 255))
 							bottomOffsetY += 14
 						else
 							d.DistanceText.Visible = false
@@ -3934,10 +4668,7 @@ local function Launch()
 					if d.ToolText then
 						local toolName = (Library.Toggles.EspTool and Library.Toggles.EspTool.Value) and GetEquippedToolName(char) or nil
 						if toolName then
-							d.ToolText.Visible = true
-							d.ToolText.Text = toolName
-							d.ToolText.Position = Vector2.new(boxX + boxW * 0.5, bottomOffsetY)
-							d.ToolText.Color = ResolveColor("EspToolColor", Color3.fromRGB(255, 255, 255))
+							d.ToolText.Visible, d.ToolText.Text, d.ToolText.Position, d.ToolText.Color = true, toolName, Vector2.new(boxX + boxW * 0.5, bottomOffsetY), ResolveColor("EspToolColor", Color3.fromRGB(255, 255, 255))
 						else
 							d.ToolText.Visible = false
 						end
@@ -3948,97 +4679,57 @@ local function Launch()
 	end)
 
 	Library:OnUnload(function()
+		StopKillAll()
+		StopAutoCapture()
+		StopOrbit()
+		StopDesync()
 		StopDeadLockLoop()
 		StopAllEsp()
 		DestroyCrosshair()
+		DestroySnaplines()
 		DestroyFovSegmented()
 		DestroySilentFovSegmented()
-		for _, entry in pairs(VisualObjects) do
-			DestroyVisual(entry)
+		if RT.AdminAlertSound then
+			pcall(function() RT.AdminAlertSound:Destroy() end)
+			RT.AdminAlertSound = nil
 		end
-		table.clear(VisualObjects)
-		table.clear(CombatCheckCache)
-		if AimbotFovCircle then
-			pcall(function()
-				AimbotFovCircle:Remove()
-			end)
-			AimbotFovCircle = nil
-		end
-		if AimbotFovOutline then
-			pcall(function()
-				AimbotFovOutline:Remove()
-			end)
-			AimbotFovOutline = nil
-		end
-		if SilentFovCircle then
-			pcall(function()
-				SilentFovCircle:Remove()
-			end)
-			SilentFovCircle = nil
-		end
-		if SilentFovOutline then
-			pcall(function()
-				SilentFovOutline:Remove()
-			end)
-			SilentFovOutline = nil
-		end
-		if KeybindListFrame then
-			pcall(function()
-				KeybindListFrame:Destroy()
-			end)
-			KeybindListFrame = nil
-		end
+		for _, entry in pairs(RT.VisualObjects) do DestroyVisual(entry) end
+		table.clear(RT.VisualObjects)
+		table.clear(RT.CombatCheckCache)
+		table.clear(RT.ChamsAppliedState)
+		if AimbotFovFill then pcall(function() AimbotFovFill:Remove() end) AimbotFovFill = nil end
+		if AimbotFovCircle then pcall(function() AimbotFovCircle:Remove() end) AimbotFovCircle = nil end
+		if AimbotFovOutline then pcall(function() AimbotFovOutline:Remove() end) AimbotFovOutline = nil end
+		if SilentFovFill then pcall(function() SilentFovFill:Remove() end) SilentFovFill = nil end
+		if SilentFovCircle then pcall(function() SilentFovCircle:Remove() end) SilentFovCircle = nil end
+		if SilentFovOutline then pcall(function() SilentFovOutline:Remove() end) SilentFovOutline = nil end
+		if RT.KeybindListFrame then pcall(function() RT.KeybindListFrame:Destroy() end) RT.KeybindListFrame = nil end
 
 		StopFling()
 		StopSpeed()
 		StopFly()
-		ManualNoclip = false
-		FlyAutoNoclip = false
-		FlingAutoNoclip = false
+		RT.ManualNoclip, RT.FlyAutoNoclip, RT.FlingAutoNoclip, RT.OrbitAutoNoclip, RT.AutoCaptureAutoNoclip = false, false, false, false, false
 		SyncNoclipState()
 		StopAntiFling()
 
 		if Library.Toggles.WorldAmbient and Library.Toggles.WorldAmbient.Value then
-			Lighting.Ambient = OrigAmbient
-			Lighting.OutdoorAmbient = OrigOutdoorAmbient
+			Lighting.Ambient, Lighting.OutdoorAmbient = RT.OrigAmbient, RT.OrigOutdoorAmbient
 		end
 		SetSnow(false)
-		if TimeConn then
-			TimeConn:Disconnect()
-			TimeConn = nil
-		end
-		if Library.Toggles.WorldTime and Library.Toggles.WorldTime.Value then
-			Lighting.ClockTime = OrigClockTime
-		end
-		if CustomSky then
-			CustomSky:Destroy()
-			CustomSky = nil
-		end
-		for _, sky in ipairs(SavedSkies) do
-			if sky then
-				sky.Parent = Lighting
-			end
-		end
-		if Library.Toggles.WorldLowGFX and Library.Toggles.WorldLowGFX.Value then
-			ToggleLowGFX(false)
-		end
-		if FovConn then
-			FovConn:Disconnect()
-			FovConn = nil
-		end
+		if RT.TimeConn then RT.TimeConn:Disconnect() RT.TimeConn = nil end
+		if Library.Toggles.WorldTime and Library.Toggles.WorldTime.Value then Lighting.ClockTime = RT.OrigClockTime end
+		if RT.CustomSky then RT.CustomSky:Destroy() RT.CustomSky = nil end
+		for _, sky in ipairs(RT.SavedSkies) do if sky then sky.Parent = Lighting end end
+		if Library.Toggles.WorldLowGFX and Library.Toggles.WorldLowGFX.Value then ToggleLowGFX(false) end
+		if RT.FovConn then RT.FovConn:Disconnect() RT.FovConn = nil end
 		if Library.Toggles.CustomFOV and Library.Toggles.CustomFOV.Value and workspace.CurrentCamera then
-			workspace.CurrentCamera.FieldOfView = OrigFOV
+			workspace.CurrentCamera.FieldOfView = RT.OrigFOV
 		end
 		local humanoid = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
-		if humanoid and workspace.CurrentCamera then
-			workspace.CurrentCamera.CameraSubject = humanoid
-		end
+		if humanoid and workspace.CurrentCamera then workspace.CurrentCamera.CameraSubject = humanoid end
 	end)
 
-	if Library.Mobile then
-		Library:CreateMobileButton()
-	end
-
+	if Library.Mobile then Library:CreateMobileButton() end
 	Library:SetVisible(true)
 end
 
