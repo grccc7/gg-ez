@@ -1,0 +1,4046 @@
+loadstring(game:HttpGet("https://raw.githubusercontent.com/grccc7/gg-ez/refs/heads/main/bypss"))()
+local WebhookUrl = ""
+local LibraryUrl = "https://raw.githubusercontent.com/grccc7/gg-ez/refs/heads/main/library%20v3"
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local HttpService = game:GetService("HttpService")
+local Lighting = game:GetService("Lighting")
+local TeamsService = game:GetService("Teams")
+local MarketplaceService = game:GetService("MarketplaceService")
+local VirtualInputManager = game:GetService("VirtualInputManager")
+
+local LocalPlayer = Players.LocalPlayer
+
+local okLib, Library = pcall(function()
+	return loadstring(game:HttpGet(LibraryUrl))()
+end)
+
+if not okLib or type(Library) ~= "table" then
+	warn("[Gg.Ez] Error al cargar la libreria desde GitHub: " .. tostring(Library))
+	return
+end
+
+Library.Key = "010"
+
+local function GetHttpRequest()
+	if typeof(request) == "function" then
+		return request
+	end
+	if typeof(http_request) == "function" then
+		return http_request
+	end
+	if type(http) == "table" and typeof(http.request) == "function" then
+		return http.request
+	end
+	if type(syn) == "table" and typeof(syn.request) == "function" then
+		return syn.request
+	end
+	if type(fluxus) == "table" and typeof(fluxus.request) == "function" then
+		return fluxus.request
+	end
+
+	local envs = {}
+	if typeof(getgenv) == "function" then
+		local ok, genv = pcall(getgenv)
+		if ok and type(genv) == "table" then
+			table.insert(envs, genv)
+		end
+	end
+	if typeof(getfenv) == "function" then
+		local ok, fenv = pcall(getfenv)
+		if ok and type(fenv) == "table" then
+			table.insert(envs, fenv)
+		end
+	end
+	table.insert(envs, _G)
+
+	for _, env in ipairs(envs) do
+		if typeof(env.request) == "function" then
+			return env.request
+		end
+		if typeof(env.http_request) == "function" then
+			return env.http_request
+		end
+		if type(env.http) == "table" and typeof(env.http.request) == "function" then
+			return env.http.request
+		end
+		if type(env.syn) == "table" and typeof(env.syn.request) == "function" then
+			return env.syn.request
+		end
+		if type(env.fluxus) == "table" and typeof(env.fluxus.request) == "function" then
+			return env.fluxus.request
+		end
+	end
+
+	return nil
+end
+
+local function SendLog()
+	local cleanUrl = (WebhookUrl or ""):match("^%s*(.-)%s*$")
+	if cleanUrl == "" then
+		return
+	end
+	cleanUrl = cleanUrl:gsub("^https?://discordapp%.com/", "https://discord.com/")
+
+	task.spawn(function()
+		local req = GetHttpRequest()
+		if not req then
+			return
+		end
+
+		local lp = LocalPlayer or Players.LocalPlayer or Players.PlayerAdded:Wait()
+
+		local gameName = "Unknown"
+		pcall(function()
+			local info = MarketplaceService:GetProductInfo(game.PlaceId)
+			if info and info.Name then
+				gameName = info.Name
+			end
+		end)
+
+		local executor = "Unknown"
+		pcall(function()
+			if typeof(identifyexecutor) == "function" then
+				local name, ver = identifyexecutor()
+				if name and ver and tostring(ver) ~= "" then
+					executor = tostring(name) .. " (" .. tostring(ver) .. ")"
+				elseif name then
+					executor = tostring(name)
+				end
+			elseif typeof(getexecutorname) == "function" then
+				local name = getexecutorname()
+				if name then
+					executor = tostring(name)
+				end
+			end
+		end)
+
+		local user = lp and (lp.Name .. " (" .. tostring(lp.UserId) .. ")") or "Unknown"
+		local dateTime = os.date("%d/%m/%Y %H:%M:%S")
+
+		local content = table.concat({
+			"Juego: " .. tostring(gameName) .. " (" .. tostring(game.PlaceId) .. ")",
+			"Ejecutor: " .. tostring(executor),
+			"Usuario: " .. tostring(user),
+			"Fecha y hora: " .. tostring(dateTime),
+		}, "\n")
+
+		local payload = HttpService:JSONEncode({
+			content = "```text\n" .. content .. "\n```",
+		})
+
+		pcall(function()
+			req({
+				Url = cleanUrl,
+				Method = "POST",
+				Headers = {
+					["Content-Type"] = "application/json",
+					["User-Agent"] = "Mozilla/5.0",
+				},
+				Body = payload,
+			})
+		end)
+	end)
+end
+
+local Skyboxes = {
+	["Space"] = {
+		SkyboxBk = "http://www.roblox.com/asset/?id=166509999",
+		SkyboxDn = "http://www.roblox.com/asset/?id=166510057",
+		SkyboxFt = "http://www.roblox.com/asset/?id=166510116",
+		SkyboxLf = "http://www.roblox.com/asset/?id=166510092",
+		SkyboxRt = "http://www.roblox.com/asset/?id=166510131",
+		SkyboxUp = "http://www.roblox.com/asset/?id=166510114",
+	},
+	["Red Night"] = {
+		SkyboxBk = "http://www.roblox.com/Asset/?ID=401664839",
+		SkyboxDn = "http://www.roblox.com/Asset/?ID=401664862",
+		SkyboxFt = "http://www.roblox.com/Asset/?ID=401664960",
+		SkyboxLf = "http://www.roblox.com/Asset/?ID=401664881",
+		SkyboxRt = "http://www.roblox.com/Asset/?ID=401664901",
+		SkyboxUp = "http://www.roblox.com/Asset/?ID=401664936",
+	},
+	["Deep Space"] = {
+		SkyboxBk = "http://www.roblox.com/asset/?id=149397692",
+		SkyboxDn = "http://www.roblox.com/asset/?id=149397686",
+		SkyboxFt = "http://www.roblox.com/asset/?id=149397697",
+		SkyboxLf = "http://www.roblox.com/asset/?id=149397684",
+		SkyboxRt = "http://www.roblox.com/asset/?id=149397688",
+		SkyboxUp = "http://www.roblox.com/asset/?id=149397702",
+	},
+	["Pink Skies"] = {
+		SkyboxBk = "http://www.roblox.com/asset/?id=151165214",
+		SkyboxDn = "http://www.roblox.com/asset/?id=151165197",
+		SkyboxFt = "http://www.roblox.com/asset/?id=151165224",
+		SkyboxLf = "http://www.roblox.com/asset/?id=151165191",
+		SkyboxRt = "http://www.roblox.com/asset/?id=151165206",
+		SkyboxUp = "http://www.roblox.com/asset/?id=151165227",
+	},
+	["Purple Sunset"] = {
+		SkyboxBk = "rbxassetid://264908339",
+		SkyboxDn = "rbxassetid://264907909",
+		SkyboxFt = "rbxassetid://264909420",
+		SkyboxLf = "rbxassetid://264909758",
+		SkyboxRt = "rbxassetid://264908886",
+		SkyboxUp = "rbxassetid://264907379",
+	},
+	["Blue Night"] = {
+		SkyboxBk = "http://www.roblox.com/Asset/?ID=12064107",
+		SkyboxDn = "http://www.roblox.com/Asset/?ID=12064152",
+		SkyboxFt = "http://www.roblox.com/Asset/?ID=12064121",
+		SkyboxLf = "http://www.roblox.com/Asset/?ID=12063984",
+		SkyboxRt = "http://www.roblox.com/Asset/?ID=12064115",
+		SkyboxUp = "http://www.roblox.com/Asset/?ID=12064131",
+	},
+	["Blossom Daylight"] = {
+		SkyboxBk = "http://www.roblox.com/asset/?id=271042516",
+		SkyboxDn = "http://www.roblox.com/asset/?id=271077243",
+		SkyboxFt = "http://www.roblox.com/asset/?id=271042556",
+		SkyboxLf = "http://www.roblox.com/asset/?id=271042310",
+		SkyboxRt = "http://www.roblox.com/asset/?id=271042467",
+		SkyboxUp = "http://www.roblox.com/asset/?id=271077958",
+	},
+	["Blue Nebula"] = {
+		SkyboxBk = "http://www.roblox.com/asset?id=135207744",
+		SkyboxDn = "http://www.roblox.com/asset?id=135207662",
+		SkyboxFt = "http://www.roblox.com/asset?id=135207770",
+		SkyboxLf = "http://www.roblox.com/asset?id=135207615",
+		SkyboxRt = "http://www.roblox.com/asset?id=135207695",
+		SkyboxUp = "http://www.roblox.com/asset?id=135207794",
+	},
+	["Blue Planet"] = {
+		SkyboxBk = "rbxassetid://218955819",
+		SkyboxDn = "rbxassetid://218953419",
+		SkyboxFt = "rbxassetid://218954524",
+		SkyboxLf = "rbxassetid://218958493",
+		SkyboxRt = "rbxassetid://218957134",
+		SkyboxUp = "rbxassetid://218950090",
+	},
+	["Deep Space II"] = {
+		SkyboxBk = "http://www.roblox.com/asset/?id=159248188",
+		SkyboxDn = "http://www.roblox.com/asset/?id=159248183",
+		SkyboxFt = "http://www.roblox.com/asset/?id=159248187",
+		SkyboxLf = "http://www.roblox.com/asset/?id=159248173",
+		SkyboxRt = "http://www.roblox.com/asset/?id=159248192",
+		SkyboxUp = "http://www.roblox.com/asset/?id=159248176",
+	},
+}
+
+local SkyboxOrder = {
+	"Space",
+	"Red Night",
+	"Deep Space",
+	"Pink Skies",
+	"Purple Sunset",
+	"Blue Night",
+	"Blossom Daylight",
+	"Blue Nebula",
+	"Blue Planet",
+	"Deep Space II",
+}
+
+local function Launch()
+	pcall(function()
+		Library:SetThemeColor("BackgroundColor", Color3.fromRGB(20, 20, 20))
+		Library:SetThemeColor("MainColor", Color3.fromRGB(22, 22, 22))
+	end)
+
+	Library:CreateWatermark()
+	local Window = Library:CreateWindow("Gg.Ez v3")
+
+	local CombatTab = Window:AddTab("Combat")
+	local VisualsTab = Window:AddTab("Visuals")
+	local MiscTab = Window:AddTab("Misc")
+	local SettingsTab = Window:AddTab("Settings")
+
+	-- =========================================================================
+	-- COMBAT TAB
+	-- =========================================================================
+	local AimbotBox = CombatTab:AddLeftGroupbox("Aimbot")
+	local CombatChecksBox = CombatTab:AddLeftGroupbox("Checks")
+	local SilentBox = CombatTab:AddRightGroupbox("Silent")
+	local AutoFireBox = CombatTab:AddRightGroupbox("AutoFire")
+
+	AimbotBox:AddToggle("AimbotEnabled", {
+		Text = "Enabled",
+		Default = false,
+	}):AddKeyPicker("AimbotKey", {
+		Default = "None",
+		Mode = "Hold",
+	})
+
+	AimbotBox:AddDropdown("AimbotMode", {
+		Text = "Mode",
+		Values = { "Camera", "Mouse" },
+		Default = "Camera",
+	})
+
+	AimbotBox:AddDropdown("AimbotTarget", {
+		Text = "Target",
+		Values = { "Head", "HumanoidRootPart", "Auto" },
+		Default = "Head",
+	})
+
+	AimbotBox:AddSlider("AimbotSmooth", {
+		Text = "Smoothness",
+		Default = 0,
+		Min = 0,
+		Max = 50,
+		Rounding = 0,
+	})
+
+	AimbotBox:AddSlider("AimbotPrediction", {
+		Text = "Prediction",
+		Default = 0,
+		Min = 0,
+		Max = 100,
+		Rounding = 0,
+		Suffix = "%",
+	})
+
+	AimbotBox:AddToggle("AimbotShowFov", {
+		Text = "Show FOV",
+		Default = false,
+	}):AddColorPicker("AimbotFovColor", {
+		Default = Color3.fromRGB(255, 255, 255),
+		Title = "FOV Color",
+	})
+
+	AimbotBox:AddSlider("AimbotFovRadius", {
+		Text = "FOV Radius",
+		Default = 140,
+		Min = 20,
+		Max = 1200,
+		Rounding = 0,
+	})
+
+	AimbotBox:AddSlider("AimbotFovSegments", {
+		Text = "FOV Segments",
+		Default = 32,
+		Min = 4,
+		Max = 32,
+		Rounding = 0,
+	})
+
+	CombatChecksBox:AddToggle("AimCheckDead", {
+		Text = "Dead",
+		Default = true,
+	})
+
+	CombatChecksBox:AddToggle("AimCheckTeam", {
+		Text = "Team",
+		Default = false,
+	})
+
+	CombatChecksBox:AddToggle("AimCheckWall", {
+		Text = "Wall Check",
+		Default = false,
+	})
+
+	CombatChecksBox:AddToggle("AimCheckForceField", {
+		Text = "ForceField",
+		Default = false,
+	})
+
+	CombatChecksBox:AddToggle("AimCheckInvisible", {
+		Text = "Invisible",
+		Default = false,
+	})
+
+	CombatChecksBox:AddToggle("AimCheckVehicle", {
+		Text = "Vehicle",
+		Default = false,
+	})
+
+	SilentBox:AddToggle("SilentEnabled", {
+		Text = "Enabled",
+		Default = false,
+	}):AddKeyPicker("SilentKey", {
+		Default = "None",
+		Mode = "Hold",
+	})
+
+	SilentBox:AddDropdown("SilentTarget", {
+		Text = "Target",
+		Values = { "Head", "HumanoidRootPart", "Auto" },
+		Default = "Head",
+	})
+
+	SilentBox:AddToggle("SilentShowFov", {
+		Text = "Show FOV",
+		Default = false,
+	}):AddColorPicker("SilentFovColor", {
+		Default = Color3.fromRGB(255, 255, 255),
+		Title = "Silent FOV Color",
+	})
+
+	SilentBox:AddSlider("SilentFovRadius", {
+		Text = "FOV Radius",
+		Default = 140,
+		Min = 20,
+		Max = 1200,
+		Rounding = 0,
+	})
+
+	SilentBox:AddSlider("SilentFovSegments", {
+		Text = "FOV Segments",
+		Default = 32,
+		Min = 4,
+		Max = 32,
+		Rounding = 0,
+	})
+
+	AutoFireBox:AddToggle("AutoFireEnabled", {
+		Text = "Enabled",
+		Default = false,
+	})
+
+	AutoFireBox:AddToggle("AutoFireNoFov", {
+		Text = "No FOV",
+		Default = false,
+	})
+
+	AutoFireBox:AddToggle("AutoFireAutoEquip", {
+		Text = "Auto Equip",
+		Default = false,
+	})
+
+	AutoFireBox:AddSlider("AutoFireDelay", {
+		Text = "Delay",
+		Default = 0,
+		Min = 0,
+		Max = 900,
+		Rounding = 0,
+		Suffix = "ms",
+	})
+
+	-- =========================================================================
+	-- VISUALS -> LEFT: ESP & Checks
+	-- =========================================================================
+	local EspBox = VisualsTab:AddLeftGroupbox("ESP")
+
+	EspBox:AddToggle("EspBox", {
+		Text = "Box",
+		Default = false,
+	}):AddColorPicker("EspBoxColor", {
+		Default = Color3.fromRGB(255, 255, 255),
+		Title = "Box Color",
+	})
+
+	EspBox:AddDropdown("EspBoxType", {
+		Text = "Type",
+		Values = { "2D", "Corner" },
+		Default = "2D",
+	})
+
+	EspBox:AddToggle("EspHealthBar", {
+		Text = "Health Bar",
+		Default = false,
+	}):AddColorPicker("EspHealthMaxColor", {
+		Default = Color3.fromRGB(41, 255, 0),
+		Title = "Max Health Color",
+	}):AddColorPicker("EspHealthLowColor", {
+		Default = Color3.fromRGB(255, 0, 0),
+		Title = "Low Health Color",
+	})
+
+	EspBox:AddToggle("EspChams", {
+		Text = "Chams",
+		Default = false,
+	}):AddColorPicker("EspChamsColor", {
+		Default = Color3.fromRGB(255, 255, 255),
+		Title = "Chams Color",
+	})
+
+	EspBox:AddDropdown("EspChamsType", {
+		Text = "Type",
+		Values = { "Cleanest", "Filled", "Wireframe", "Textured", "Solid" },
+		Default = "Cleanest",
+	})
+
+	EspBox:AddToggle("EspSkeleton", {
+		Text = "Skeleton",
+		Default = false,
+	}):AddColorPicker("EspSkeletonColor", {
+		Default = Color3.fromRGB(255, 255, 255),
+		Title = "Skeleton Color",
+	})
+
+	EspBox:AddToggle("EspHeadDot", {
+		Text = "Head Dot",
+		Default = false,
+	}):AddColorPicker("EspHeadDotColor", {
+		Default = Color3.fromRGB(255, 255, 255),
+		Title = "Head Dot Color",
+	})
+
+	EspBox:AddToggle("EspTracers", {
+		Text = "Tracers",
+		Default = false,
+	}):AddColorPicker("EspTracersColor", {
+		Default = Color3.fromRGB(255, 255, 255),
+		Title = "Tracers Color",
+	})
+
+	EspBox:AddDropdown("EspTracersType", {
+		Text = "Type",
+		Values = { "Top", "Middle", "Low", "Mouse" },
+		Default = "Mouse",
+	})
+
+	EspBox:AddToggle("EspName", {
+		Text = "Name",
+		Default = false,
+	}):AddColorPicker("EspNameColor", {
+		Default = Color3.fromRGB(255, 255, 255),
+		Title = "Name Color",
+	})
+
+	EspBox:AddToggle("EspDistance", {
+		Text = "Distance",
+		Default = false,
+	}):AddColorPicker("EspDistanceColor", {
+		Default = Color3.fromRGB(255, 255, 255),
+		Title = "Distance Color",
+	})
+
+	EspBox:AddToggle("EspTool", {
+		Text = "Tool",
+		Default = false,
+	}):AddColorPicker("EspToolColor", {
+		Default = Color3.fromRGB(255, 255, 255),
+		Title = "Tool Color",
+	})
+
+	EspBox:AddToggle("EspOofArrow", {
+		Text = "OOF ARROW",
+		Default = false,
+	}):AddColorPicker("EspOofArrowColor", {
+		Default = Color3.fromRGB(255, 255, 255),
+		Title = "OOF Arrow Color",
+	})
+
+	local ChecksBox = VisualsTab:AddLeftGroupbox("Checks")
+
+	ChecksBox:AddToggle("CheckDead", {
+		Text = "Dead",
+		Default = true,
+	})
+
+	ChecksBox:AddToggle("CheckForceField", {
+		Text = "ForceField",
+		Default = false,
+	})
+
+	ChecksBox:AddToggle("CheckTeam", {
+		Text = "Team",
+		Default = false,
+	})
+
+	ChecksBox:AddToggle("CheckInvisible", {
+		Text = "Invisible",
+		Default = false,
+	})
+
+	-- =========================================================================
+	-- VISUALS -> RIGHT: Misc, World, Crosshair & Camera
+	-- =========================================================================
+	local EspMiscBox = VisualsTab:AddRightGroupbox("Misc")
+
+	EspMiscBox:AddToggle("EspOutline", {
+		Text = "Outline",
+		Default = false,
+	})
+
+	EspMiscBox:AddToggle("EspTarget", {
+		Text = "Target ESP",
+		Default = false,
+	}):AddColorPicker("EspTargetColor", {
+		Default = Color3.fromRGB(255, 0, 0),
+		Title = "Target ESP Color",
+	})
+
+	EspMiscBox:AddToggle("EspSelf", {
+		Text = "Self ESP",
+		Default = false,
+	})
+
+	EspMiscBox:AddToggle("EspTeamColor", {
+		Text = "Team Color",
+		Default = false,
+	})
+
+	local WorldBox = VisualsTab:AddRightGroupbox("World")
+
+	local OrigAmbient = Lighting.Ambient
+	local OrigOutdoorAmbient = Lighting.OutdoorAmbient
+
+	WorldBox:AddToggle("WorldAmbient", {
+		Text = "Ambient",
+		Default = false,
+		Callback = function(value)
+			if value then
+				OrigAmbient = Lighting.Ambient
+				OrigOutdoorAmbient = Lighting.OutdoorAmbient
+				local picker = Library.Options.AmbientColor
+				local color = picker and picker.Value or Color3.fromRGB(255, 255, 255)
+				Lighting.Ambient = color
+				Lighting.OutdoorAmbient = color
+			else
+				Lighting.Ambient = OrigAmbient
+				Lighting.OutdoorAmbient = OrigOutdoorAmbient
+			end
+		end,
+	}):AddColorPicker("AmbientColor", {
+		Default = Color3.fromRGB(255, 255, 255),
+		Title = "Ambient Color",
+		Callback = function(color)
+			if Library.Toggles.WorldAmbient and Library.Toggles.WorldAmbient.Value then
+				Lighting.Ambient = color
+				Lighting.OutdoorAmbient = color
+			end
+		end,
+	})
+
+	local SnowFarPart
+	local SnowNearPart
+	local SnowConn
+	local SnowFarEmitter
+	local SnowNearEmitter
+
+	local function UpdateSnowSpeed(speedMult)
+		local mult = math.max(0.1, (speedMult or 20) / 20)
+		if SnowFarEmitter and SnowFarEmitter.Parent then
+			SnowFarEmitter.Speed = NumberRange.new(14 * mult, 24 * mult)
+			SnowFarEmitter.Acceleration = Vector3.new(2 * mult, -5 * mult, 1 * mult)
+		end
+		if SnowNearEmitter and SnowNearEmitter.Parent then
+			SnowNearEmitter.Speed = NumberRange.new(12 * mult, 20 * mult)
+			SnowNearEmitter.Acceleration = Vector3.new(2 * mult, -5 * mult, 1 * mult)
+		end
+	end
+
+	local function CreateSnowEmitter(parent, sizeRange, rate, speedRange)
+		local emitter = Instance.new("ParticleEmitter")
+		emitter.Name = "SnowParticles"
+		emitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		emitter.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255))
+		emitter.LightEmission = 0.85
+		emitter.LightInfluence = 0
+		emitter.Size = sizeRange
+		emitter.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(0.85, 0.15),
+			NumberSequenceKeypoint.new(1, 0.75),
+		})
+		emitter.Lifetime = NumberRange.new(4, 7)
+		emitter.Rate = rate
+		emitter.Speed = speedRange
+		emitter.SpreadAngle = Vector2.new(35, 35)
+		emitter.Acceleration = Vector3.new(2, -5, 1)
+		emitter.EmissionDirection = Enum.NormalId.Bottom
+		emitter.Rotation = NumberRange.new(0, 360)
+		emitter.RotSpeed = NumberRange.new(-90, 90)
+		emitter.Parent = parent
+		return emitter
+	end
+
+	local function SetSnow(enabled)
+		if enabled then
+			if not SnowFarPart or not SnowFarPart.Parent then
+				SnowFarPart = Instance.new("Part")
+				SnowFarPart.Name = "GgEzSnowFar"
+				SnowFarPart.Size = Vector3.new(110, 6, 110)
+				SnowFarPart.Transparency = 1
+				SnowFarPart.Anchored = true
+				SnowFarPart.CanCollide = false
+				SnowFarPart.CanQuery = false
+				SnowFarPart.CanTouch = false
+				SnowFarPart.CastShadow = false
+				SnowFarPart.Parent = workspace
+
+				SnowFarEmitter = CreateSnowEmitter(
+					SnowFarPart,
+					NumberSequence.new({
+						NumberSequenceKeypoint.new(0, 0.9),
+						NumberSequenceKeypoint.new(0.8, 0.75),
+						NumberSequenceKeypoint.new(1, 0.4),
+					}),
+					450,
+					NumberRange.new(14, 24)
+				)
+			end
+
+			if not SnowNearPart or not SnowNearPart.Parent then
+				SnowNearPart = Instance.new("Part")
+				SnowNearPart.Name = "GgEzSnowNear"
+				SnowNearPart.Size = Vector3.new(34, 4, 34)
+				SnowNearPart.Transparency = 1
+				SnowNearPart.Anchored = true
+				SnowNearPart.CanCollide = false
+				SnowNearPart.CanQuery = false
+				SnowNearPart.CanTouch = false
+				SnowNearPart.CastShadow = false
+				SnowNearPart.Parent = workspace
+
+				SnowNearEmitter = CreateSnowEmitter(
+					SnowNearPart,
+					NumberSequence.new({
+						NumberSequenceKeypoint.new(0, 0.55),
+						NumberSequenceKeypoint.new(0.85, 0.45),
+						NumberSequenceKeypoint.new(1, 0.25),
+					}),
+					240,
+					NumberRange.new(12, 20)
+				)
+			end
+
+			local sSlider = Library.Options.SnowSpeed
+			if sSlider then
+				UpdateSnowSpeed(sSlider.Value)
+			end
+
+			if not SnowConn then
+				SnowConn = RunService.RenderStepped:Connect(function()
+					local cam = workspace.CurrentCamera
+					if cam then
+						local camPos = cam.CFrame.Position
+						local look = cam.CFrame.LookVector
+						if SnowFarPart and SnowFarPart.Parent then
+							SnowFarPart.CFrame = CFrame.new(camPos + Vector3.new(0, 28, 0))
+						end
+						if SnowNearPart and SnowNearPart.Parent then
+							SnowNearPart.CFrame = CFrame.new(camPos + (look * 14) + Vector3.new(0, 13, 0))
+						end
+					end
+				end)
+			end
+		else
+			if SnowConn then
+				SnowConn:Disconnect()
+				SnowConn = nil
+			end
+			SnowFarEmitter = nil
+			SnowNearEmitter = nil
+			if SnowFarPart then
+				SnowFarPart:Destroy()
+				SnowFarPart = nil
+			end
+			if SnowNearPart then
+				SnowNearPart:Destroy()
+				SnowNearPart = nil
+			end
+		end
+	end
+
+	WorldBox:AddToggle("WorldSnow", {
+		Text = "Snow",
+		Default = false,
+		Callback = function(value)
+			SetSnow(value)
+		end,
+	})
+
+	WorldBox:AddSlider("SnowSpeed", {
+		Text = "Snow Speed",
+		Default = 20,
+		Min = 5,
+		Max = 100,
+		Rounding = 0,
+		Callback = function(value)
+			UpdateSnowSpeed(value)
+		end,
+	})
+
+	local OrigClockTime = Lighting.ClockTime
+	local TimeConn
+
+	WorldBox:AddToggle("WorldTime", {
+		Text = "Time",
+		Default = false,
+		Callback = function(value)
+			if value then
+				OrigClockTime = Lighting.ClockTime
+				local slider = Library.Options.TimeOfDay
+				if slider then
+					Lighting.ClockTime = slider.Value
+				end
+				if not TimeConn then
+					TimeConn = RunService.RenderStepped:Connect(function()
+						local t = Library.Toggles.WorldTime
+						local s = Library.Options.TimeOfDay
+						if t and t.Value and s then
+							Lighting.ClockTime = s.Value
+						end
+					end)
+				end
+			else
+				if TimeConn then
+					TimeConn:Disconnect()
+					TimeConn = nil
+				end
+				Lighting.ClockTime = OrigClockTime
+			end
+		end,
+	})
+
+	WorldBox:AddSlider("TimeOfDay", {
+		Text = "Time of Day",
+		Default = 12,
+		Min = 0,
+		Max = 24,
+		Rounding = 1,
+		Suffix = "h",
+		Callback = function(value)
+			if Library.Toggles.WorldTime and Library.Toggles.WorldTime.Value then
+				Lighting.ClockTime = value
+			end
+		end,
+	})
+
+	local SavedSkies = {}
+	local CustomSky
+
+	local function ApplySkybox(name)
+		local data = Skyboxes[name]
+		if not data then
+			return
+		end
+		if not CustomSky or not CustomSky.Parent then
+			CustomSky = Instance.new("Sky")
+			CustomSky.Name = "GgEzCustomSky"
+			CustomSky.Parent = Lighting
+		end
+		CustomSky.SkyboxBk = data.SkyboxBk
+		CustomSky.SkyboxDn = data.SkyboxDn
+		CustomSky.SkyboxFt = data.SkyboxFt
+		CustomSky.SkyboxLf = data.SkyboxLf
+		CustomSky.SkyboxRt = data.SkyboxRt
+		CustomSky.SkyboxUp = data.SkyboxUp
+	end
+
+	WorldBox:AddToggle("WorldSkybox", {
+		Text = "Skybox",
+		Default = false,
+		Callback = function(value)
+			if value then
+				SavedSkies = {}
+				for _, child in ipairs(Lighting:GetChildren()) do
+					if child:IsA("Sky") and child.Name ~= "GgEzCustomSky" then
+						table.insert(SavedSkies, child)
+						child.Parent = nil
+					end
+				end
+				local drop = Library.Options.SkyboxList
+				ApplySkybox((drop and drop.Value) or "Space")
+			else
+				if CustomSky then
+					CustomSky:Destroy()
+					CustomSky = nil
+				end
+				for _, sky in ipairs(SavedSkies) do
+					if sky then
+						sky.Parent = Lighting
+					end
+				end
+				SavedSkies = {}
+			end
+		end,
+	})
+
+	WorldBox:AddDropdown("SkyboxList", {
+		Text = "Skybox",
+		Values = SkyboxOrder,
+		Default = "Space",
+		Callback = function(value)
+			if Library.Toggles.WorldSkybox and Library.Toggles.WorldSkybox.Value and value then
+				ApplySkybox(value)
+			end
+		end,
+	})
+
+	local LowGfxCache = {}
+	local OrigGlobalShadows = Lighting.GlobalShadows
+	local OrigEnvDiffuse = Lighting.EnvironmentDiffuseScale
+	local OrigEnvSpec = Lighting.EnvironmentSpecularScale
+	local OrigFogEnd = Lighting.FogEnd
+	local Terrain = workspace:FindFirstChildOfClass("Terrain")
+	local OrigTerrain = Terrain and {
+		WaterWaveSize = Terrain.WaterWaveSize,
+		WaterWaveSpeed = Terrain.WaterWaveSpeed,
+		WaterReflectance = Terrain.WaterReflectance,
+		WaterTransparency = Terrain.WaterTransparency,
+	} or nil
+
+	local function ToggleLowGFX(enabled)
+		if enabled then
+			OrigGlobalShadows = Lighting.GlobalShadows
+			OrigEnvDiffuse = Lighting.EnvironmentDiffuseScale
+			OrigEnvSpec = Lighting.EnvironmentSpecularScale
+			OrigFogEnd = Lighting.FogEnd
+
+			Lighting.GlobalShadows = false
+			Lighting.EnvironmentDiffuseScale = 0
+			Lighting.EnvironmentSpecularScale = 0
+			pcall(function()
+				Lighting.Technology = Enum.Technology.Compatibility
+			end)
+
+			if Terrain then
+				OrigTerrain = {
+					WaterWaveSize = Terrain.WaterWaveSize,
+					WaterWaveSpeed = Terrain.WaterWaveSpeed,
+					WaterReflectance = Terrain.WaterReflectance,
+					WaterTransparency = Terrain.WaterTransparency,
+				}
+				Terrain.WaterWaveSize = 0
+				Terrain.WaterWaveSpeed = 0
+				Terrain.WaterReflectance = 0
+				Terrain.WaterTransparency = 0
+				pcall(function()
+					Terrain.Decoration = false
+				end)
+			end
+
+			table.clear(LowGfxCache)
+
+			for _, fx in ipairs(Lighting:GetChildren()) do
+				if fx:IsA("PostEffect") then
+					LowGfxCache[fx] = { Enabled = fx.Enabled }
+					fx.Enabled = false
+				end
+			end
+
+			for _, obj in ipairs(workspace:GetDescendants()) do
+				if obj:IsA("BasePart") then
+					LowGfxCache[obj] = {
+						Material = obj.Material,
+						CastShadow = obj.CastShadow,
+						Reflectance = obj.Reflectance,
+					}
+					obj.Material = Enum.Material.SmoothPlastic
+					obj.CastShadow = false
+					obj.Reflectance = 0
+				elseif obj:IsA("Decal") or obj:IsA("Texture") then
+					LowGfxCache[obj] = { Transparency = obj.Transparency }
+					obj.Transparency = 1
+				elseif obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Beam") or obj:IsA("Smoke") or obj:IsA("Fire") or obj:IsA("Sparkles") then
+					LowGfxCache[obj] = { Enabled = obj.Enabled }
+					obj.Enabled = false
+				end
+			end
+		else
+			Lighting.GlobalShadows = OrigGlobalShadows
+			Lighting.EnvironmentDiffuseScale = OrigEnvDiffuse
+			Lighting.EnvironmentSpecularScale = OrigEnvSpec
+			Lighting.FogEnd = OrigFogEnd
+
+			if Terrain and OrigTerrain then
+				Terrain.WaterWaveSize = OrigTerrain.WaterWaveSize
+				Terrain.WaterWaveSpeed = OrigTerrain.WaterWaveSpeed
+				Terrain.WaterReflectance = OrigTerrain.WaterReflectance
+				Terrain.WaterTransparency = OrigTerrain.WaterTransparency
+				pcall(function()
+					Terrain.Decoration = true
+				end)
+			end
+
+			for obj, props in pairs(LowGfxCache) do
+				if obj and obj.Parent then
+					for prop, val in pairs(props) do
+						pcall(function()
+							obj[prop] = val
+						end)
+					end
+				end
+			end
+			table.clear(LowGfxCache)
+		end
+	end
+
+	WorldBox:AddToggle("WorldLowGFX", {
+		Text = "Low GFX",
+		Default = false,
+		Callback = function(value)
+			ToggleLowGFX(value)
+		end,
+	})
+
+	local CrosshairBox = VisualsTab:AddRightGroupbox("Crosshair")
+
+	CrosshairBox:AddToggle("CrosshairEnabled", {
+		Text = "Enabled",
+		Default = false,
+	}):AddColorPicker("CrosshairColor", {
+		Default = Color3.fromRGB(255, 255, 255),
+		Title = "Crosshair Color",
+	})
+
+	CrosshairBox:AddDropdown("CrosshairOrigin", {
+		Text = "Origin",
+		Values = { "Mouse", "Center" },
+		Default = "Mouse",
+	})
+
+	CrosshairBox:AddSlider("CrosshairWidth", {
+		Text = "Width",
+		Default = 2,
+		Min = 1,
+		Max = 8,
+		Rounding = 0,
+	})
+
+	CrosshairBox:AddSlider("CrosshairRadius", {
+		Text = "Radius",
+		Default = 8,
+		Min = 0,
+		Max = 40,
+		Rounding = 0,
+	})
+
+	CrosshairBox:AddSlider("CrosshairLength", {
+		Text = "Length",
+		Default = 10,
+		Min = 2,
+		Max = 40,
+		Rounding = 0,
+	})
+
+	CrosshairBox:AddToggle("CrosshairDot", {
+		Text = "Dot",
+		Default = false,
+	}):AddColorPicker("CrosshairDotColor", {
+		Default = Color3.fromRGB(255, 255, 255),
+		Title = "Dot Color",
+	})
+
+	CrosshairBox:AddToggle("CrosshairSpin", {
+		Text = "Spin",
+		Default = false,
+	})
+
+	CrosshairBox:AddSlider("CrosshairSpinSpeed", {
+		Text = "Speed",
+		Default = 4,
+		Min = 1,
+		Max = 25,
+		Rounding = 1,
+	})
+
+	local CameraBox = VisualsTab:AddRightGroupbox("Camera")
+
+	local OrigFOV = workspace.CurrentCamera and workspace.CurrentCamera.FieldOfView or 70
+	local FovConn
+
+	CameraBox:AddToggle("CustomFOV", {
+		Text = "Field Of View",
+		Default = false,
+		Callback = function(value)
+			local cam = workspace.CurrentCamera
+			if value then
+				if cam then
+					OrigFOV = cam.FieldOfView
+				end
+				local slider = Library.Options.FOVValue
+				if cam and slider then
+					cam.FieldOfView = slider.Value
+				end
+				if not FovConn then
+					FovConn = RunService.RenderStepped:Connect(function()
+						local t = Library.Toggles.CustomFOV
+						local s = Library.Options.FOVValue
+						local currentCam = workspace.CurrentCamera
+						if t and t.Value and s and currentCam then
+							currentCam.FieldOfView = s.Value
+						end
+					end)
+				end
+			else
+				if FovConn then
+					FovConn:Disconnect()
+					FovConn = nil
+				end
+				if cam then
+					cam.FieldOfView = OrigFOV
+				end
+			end
+		end,
+	})
+
+	CameraBox:AddSlider("FOVValue", {
+		Text = "FOV",
+		Default = 70,
+		Min = 30,
+		Max = 120,
+		Rounding = 0,
+		Callback = function(value)
+			if Library.Toggles.CustomFOV and Library.Toggles.CustomFOV.Value and workspace.CurrentCamera then
+				workspace.CurrentCamera.FieldOfView = value
+			end
+		end,
+	})
+
+	-- =========================================================================
+	-- MISC TAB -> Left: Player | Right: Utility
+	-- =========================================================================
+	local PlayerBox = MiscTab:AddLeftGroupbox("Player")
+	local UtilityBox = MiscTab:AddRightGroupbox("Utility")
+
+	local ManualNoclip = false
+	local FlyAutoNoclip = false
+	local FlingAutoNoclip = false
+	local NoclipConn
+	local NoclipCache = {}
+
+	local function GetCharacterParts(char)
+		local list = {}
+		if not char then
+			return list
+		end
+		for _, obj in ipairs(char:GetDescendants()) do
+			if obj:IsA("BasePart") then
+				table.insert(list, obj)
+			end
+		end
+		return list
+	end
+
+	local function GetActiveSeat(char, humanoid)
+		if humanoid and humanoid.SeatPart and humanoid.SeatPart:IsA("BasePart") then
+			return humanoid.SeatPart
+		end
+		if char then
+			for _, obj in ipairs(char:GetDescendants()) do
+				if obj:IsA("Weld") or obj:IsA("ManualWeld") then
+					if obj.Part0 and (obj.Part0:IsA("Seat") or obj.Part0:IsA("VehicleSeat")) then
+						return obj.Part0
+					end
+					if obj.Part1 and (obj.Part1:IsA("Seat") or obj.Part1:IsA("VehicleSeat")) then
+						return obj.Part1
+					end
+				end
+			end
+		end
+		return nil
+	end
+
+	local function RestoreNoclipParts()
+		for part, canCollide in pairs(NoclipCache) do
+			if part and part.Parent then
+				pcall(function()
+					part.CanCollide = canCollide
+				end)
+			end
+		end
+		table.clear(NoclipCache)
+	end
+
+	local function IsAnyNoclipEnabled()
+		return ManualNoclip or FlyAutoNoclip or FlingAutoNoclip
+	end
+
+	local function ApplyNoclipStep()
+		local char = LocalPlayer.Character
+		if not char then
+			return
+		end
+		for _, part in ipairs(GetCharacterParts(char)) do
+			if NoclipCache[part] == nil then
+				NoclipCache[part] = part.CanCollide
+			end
+			if part.CanCollide then
+				part.CanCollide = false
+			end
+		end
+	end
+
+	local function SyncNoclipState()
+		if IsAnyNoclipEnabled() then
+			if not NoclipConn then
+				NoclipConn = RunService.Stepped:Connect(ApplyNoclipStep)
+			end
+		else
+			if NoclipConn then
+				NoclipConn:Disconnect()
+				NoclipConn = nil
+			end
+			RestoreNoclipParts()
+		end
+	end
+
+	local SlipperyCache = {}
+	local SlipperyProps = PhysicalProperties.new(0.01, 0, 0, 0, 0)
+	local ZeroFrictionProps = PhysicalProperties.new(0.7, 0, 0, 100, 100)
+	local SpeedConn
+	local SpeedSteppedConn
+
+	local function SetSlippery(enabled, customProp)
+		local char = LocalPlayer.Character
+		if enabled then
+			for _, part in ipairs(GetCharacterParts(char)) do
+				if SlipperyCache[part] == nil then
+					SlipperyCache[part] = part.CustomPhysicalProperties or false
+				end
+				pcall(function()
+					part.CustomPhysicalProperties = customProp or SlipperyProps
+				end)
+			end
+		else
+			for part, prev in pairs(SlipperyCache) do
+				if part and part.Parent then
+					pcall(function()
+						part.CustomPhysicalProperties = (prev ~= false) and prev or nil
+					end)
+				end
+			end
+			table.clear(SlipperyCache)
+		end
+	end
+
+	local function StopSpeed()
+		if SpeedConn then
+			SpeedConn:Disconnect()
+			SpeedConn = nil
+		end
+		if SpeedSteppedConn then
+			SpeedSteppedConn:Disconnect()
+			SpeedSteppedConn = nil
+		end
+		SetSlippery(false)
+	end
+
+	local function ApplySpeedVelocity(dt, isPrePhysics)
+		local toggle = Library.Toggles.PlayerSpeed
+		if not toggle or not toggle.Value then
+			return
+		end
+		local char = LocalPlayer.Character
+		local humanoid = char and char:FindFirstChildOfClass("Humanoid")
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		if not char or not humanoid or not root then
+			return
+		end
+
+		local methodDrop = Library.Options.SpeedMethod
+		local method = (methodDrop and methodDrop.Value) or "Velocity"
+		local speedSlider = Library.Options.SpeedValue
+		local speed = (speedSlider and speedSlider.Value) or 32
+		local moveDir = humanoid.MoveDirection
+
+		if method == "Slippery" then
+			SetSlippery(true, SlipperyProps)
+			if moveDir.Magnitude > 0.01 then
+				local seat = GetActiveSeat(char, humanoid)
+				local target = seat or root
+				target.AssemblyLinearVelocity = Vector3.new(
+					moveDir.X * speed,
+					target.AssemblyLinearVelocity.Y,
+					moveDir.Z * speed
+				)
+			end
+			return
+		end
+
+		if method == "Velocity" then
+			if moveDir.Magnitude > 0.01 then
+				SetSlippery(true, ZeroFrictionProps)
+				local dir = moveDir.Unit
+				root.AssemblyLinearVelocity = Vector3.new(
+					dir.X * speed,
+					root.AssemblyLinearVelocity.Y,
+					dir.Z * speed
+				)
+			else
+				SetSlippery(false)
+			end
+		elseif method == "Position" then
+			SetSlippery(false)
+			if not isPrePhysics and moveDir.Magnitude > 0.01 then
+				local seat = GetActiveSeat(char, humanoid)
+				local target = seat or root
+				target.CFrame = target.CFrame + (moveDir.Unit * speed * dt)
+			end
+		elseif method == "Vehicle" then
+			SetSlippery(false)
+			local seat = GetActiveSeat(char, humanoid)
+			local target = seat or root
+			if moveDir.Magnitude > 0.01 then
+				local dir = moveDir.Unit
+				target.AssemblyLinearVelocity = Vector3.new(
+					dir.X * speed,
+					target.AssemblyLinearVelocity.Y,
+					target.AssemblyLinearVelocity.Z * speed
+				)
+			end
+		end
+	end
+
+	local function StartSpeed()
+		StopSpeed()
+		SpeedSteppedConn = RunService.Stepped:Connect(function(_, dt)
+			ApplySpeedVelocity(dt, true)
+		end)
+		SpeedConn = RunService.Heartbeat:Connect(function(dt)
+			ApplySpeedVelocity(dt, false)
+		end)
+	end
+
+	PlayerBox:AddToggle("PlayerSpeed", {
+		Text = "Speed",
+		Default = false,
+		Callback = function(value)
+			if value then
+				StartSpeed()
+			else
+				StopSpeed()
+			end
+		end,
+	}):AddKeyPicker("SpeedKey", {
+		Default = "None",
+		Mode = "Toggle",
+	})
+
+	PlayerBox:AddDropdown("SpeedMethod", {
+		Text = "Speed Method",
+		Values = { "Velocity", "Position", "Slippery", "Vehicle" },
+		Default = "Velocity",
+		Callback = function(value)
+			if value ~= "Slippery" and value ~= "Velocity" then
+				SetSlippery(false)
+			end
+		end,
+	})
+
+	PlayerBox:AddSlider("SpeedValue", {
+		Text = "Speed",
+		Default = 32,
+		Min = 16,
+		Max = 300,
+		Rounding = 0,
+	})
+
+	local FlyConn
+
+	local function StopFly()
+		if FlyConn then
+			FlyConn:Disconnect()
+			FlyConn = nil
+		end
+		local char = LocalPlayer.Character
+		local humanoid = char and char:FindFirstChildOfClass("Humanoid")
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		local seat = GetActiveSeat(char, humanoid)
+		local target = seat or root
+		if target then
+			pcall(function()
+				target.Anchored = false
+				target.AssemblyLinearVelocity = Vector3.zero
+				target.AssemblyAngularVelocity = Vector3.zero
+			end)
+		end
+		if humanoid and not seat then
+			pcall(function()
+				humanoid.PlatformStand = false
+			end)
+		end
+		FlyAutoNoclip = false
+		SyncNoclipState()
+	end
+
+	local function StartFly()
+		if FlyConn then
+			FlyConn:Disconnect()
+			FlyConn = nil
+		end
+		FlyAutoNoclip = true
+		SyncNoclipState()
+
+		FlyConn = RunService.RenderStepped:Connect(function(dt)
+			local toggle = Library.Toggles.PlayerFly
+			if not toggle or not toggle.Value then
+				return
+			end
+			local char = LocalPlayer.Character
+			local humanoid = char and char:FindFirstChildOfClass("Humanoid")
+			local root = char and char:FindFirstChild("HumanoidRootPart")
+			local cam = workspace.CurrentCamera
+			if not char or not humanoid or not root or not cam then
+				return
+			end
+
+			local methodDrop = Library.Options.FlyMethod
+			local method = (methodDrop and methodDrop.Value) or "Velocity"
+			local speedSlider = Library.Options.FlySpeed
+			local speed = (speedSlider and speedSlider.Value) or 60
+
+			local seat = GetActiveSeat(char, humanoid)
+			local target = seat or root
+
+			local moveDir = humanoid.MoveDirection
+			local vertical = 0
+			if not UserInputService:GetFocusedTextBox() then
+				if humanoid.Jump or UserInputService:IsKeyDown(Enum.KeyCode.Space) then
+					vertical += 1
+				end
+				if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) or UserInputService:IsKeyDown(Enum.KeyCode.C) then
+					vertical -= 1
+				end
+			end
+
+			local dir = moveDir + Vector3.new(0, vertical, 0)
+			if dir.Magnitude > 1 then
+				dir = dir.Unit
+			end
+
+			if method == "Velocity" then
+				if not seat then
+					humanoid.PlatformStand = true
+				end
+				target.AssemblyLinearVelocity = dir * speed
+				target.AssemblyAngularVelocity = Vector3.zero
+			elseif method == "Position" then
+				if not seat then
+					humanoid.PlatformStand = true
+				end
+				target.AssemblyLinearVelocity = Vector3.zero
+				target.AssemblyAngularVelocity = Vector3.zero
+				if dir.Magnitude > 0.01 then
+					target.CFrame = target.CFrame + (dir * speed * dt)
+				end
+			elseif method == "Vehicle" then
+				target.AssemblyLinearVelocity = dir * speed
+				target.AssemblyAngularVelocity = Vector3.zero
+			end
+		end)
+	end
+
+	PlayerBox:AddToggle("PlayerFly", {
+		Text = "Fly",
+		Default = false,
+		Callback = function(value)
+			if value then
+				StartFly()
+			else
+				StopFly()
+			end
+		end,
+	}):AddKeyPicker("FlyKey", {
+		Default = "None",
+		Mode = "Toggle",
+	})
+
+	PlayerBox:AddDropdown("FlyMethod", {
+		Text = "Fly Method",
+		Values = { "Velocity", "Position", "Vehicle" },
+		Default = "Velocity",
+	})
+
+	PlayerBox:AddSlider("FlySpeed", {
+		Text = "Fly Speed",
+		Default = 60,
+		Min = 10,
+		Max = 300,
+		Rounding = 0,
+	})
+
+	PlayerBox:AddToggle("PlayerNoclip", {
+		Text = "Noclip",
+		Default = false,
+		Callback = function(value)
+			ManualNoclip = value == true
+			SyncNoclipState()
+		end,
+	}):AddKeyPicker("NoclipKey", {
+		Default = "None",
+		Mode = "Toggle",
+	})
+
+	local AntiFlingConn
+	local AntiFlingCollideCache = {}
+
+	local function RestoreAntiFlingParts()
+		for part, canCollide in pairs(AntiFlingCollideCache) do
+			if part and part.Parent then
+				pcall(function()
+					part.CanCollide = canCollide
+				end)
+			end
+		end
+		table.clear(AntiFlingCollideCache)
+	end
+
+	local function StopAntiFling()
+		if AntiFlingConn then
+			AntiFlingConn:Disconnect()
+			AntiFlingConn = nil
+		end
+		RestoreAntiFlingParts()
+	end
+
+	local function StartAntiFling()
+		if AntiFlingConn then
+			AntiFlingConn:Disconnect()
+			AntiFlingConn = nil
+		end
+		AntiFlingConn = RunService.Stepped:Connect(function()
+			local toggle = Library.Toggles.AntiFling
+			if not toggle or not toggle.Value then
+				return
+			end
+			local char = LocalPlayer.Character
+			if not char then
+				return
+			end
+
+			for _, plr in ipairs(Players:GetPlayers()) do
+				if plr ~= LocalPlayer and plr.Character then
+					for _, part in ipairs(plr.Character:GetDescendants()) do
+						if part:IsA("BasePart") and part.CanCollide then
+							if AntiFlingCollideCache[part] == nil then
+								AntiFlingCollideCache[part] = true
+							end
+							part.CanCollide = false
+						end
+					end
+				end
+			end
+
+			for _, part in ipairs(GetCharacterParts(char)) do
+				pcall(function()
+					part.AssemblyAngularVelocity = Vector3.zero
+					if part.AssemblyLinearVelocity.Magnitude > 120 then
+						part.AssemblyLinearVelocity = Vector3.zero
+					end
+				end)
+			end
+		end)
+	end
+
+	PlayerBox:AddToggle("AntiFling", {
+		Text = "Anti Fling",
+		Default = false,
+		Callback = function(value)
+			if value then
+				StartAntiFling()
+			else
+				StopAntiFling()
+			end
+		end,
+	})
+
+	-- =========================================================================
+	-- UTILITY LOGIC: BackTrack, Kill Respawn (FF), Dead Lock & Auto Equip
+	-- =========================================================================
+	local BackTrackCFrame = nil
+	local BackTrackPendingReturn = false
+	local DeadLockConn = nil
+	local LastKillRespawnClock = 0
+	local AutoEquipEquippedChar = nil
+
+	local function ForceKillLocalCharacter()
+		local char = LocalPlayer.Character
+		if not char then
+			return
+		end
+		local hum = char:FindFirstChildOfClass("Humanoid")
+		if hum then
+			pcall(function()
+				hum.Health = 0
+				hum:ChangeState(Enum.HumanoidStateType.Dead)
+			end)
+		end
+		pcall(function()
+			char:BreakJoints()
+		end)
+	end
+
+	local function BindLocalCharacterUtility(char)
+		if not char then
+			return
+		end
+
+		local root = char:WaitForChild("HumanoidRootPart", 5)
+		local hum = char:WaitForChild("Humanoid", 5)
+
+		if root and root:IsA("BasePart") then
+			if BackTrackPendingReturn and BackTrackCFrame then
+				local targetCf = BackTrackCFrame
+				BackTrackPendingReturn = false
+				task.spawn(function()
+					for _ = 1, 10 do
+						local curRoot = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+						if curRoot then
+							pcall(function()
+								curRoot.AssemblyLinearVelocity = Vector3.zero
+								curRoot.AssemblyAngularVelocity = Vector3.zero
+								curRoot.CFrame = targetCf
+							end)
+						end
+						task.wait(0.05)
+					end
+				end)
+			end
+
+			local deathConn
+			local function SaveDeathSpot()
+				if deathConn then
+					deathConn:Disconnect()
+					deathConn = nil
+				end
+				local curRoot = char:FindFirstChild("HumanoidRootPart")
+				if curRoot and curRoot:IsA("BasePart") then
+					BackTrackCFrame = curRoot.CFrame
+				end
+				if Library.Toggles.UtilityBackTrack and Library.Toggles.UtilityBackTrack.Value then
+					BackTrackPendingReturn = true
+				end
+			end
+
+			if hum then
+				deathConn = hum.Died:Connect(SaveDeathSpot)
+			end
+			char.AncestryChanged:Connect(function(_, parent)
+				if not parent then
+					SaveDeathSpot()
+				end
+			end)
+		end
+
+		if Library.Toggles.UtilityDeadLock and Library.Toggles.UtilityDeadLock.Value then
+			task.defer(ForceKillLocalCharacter)
+		end
+
+		if Library.Toggles.AutoFireAutoEquip and Library.Toggles.AutoFireAutoEquip.Value and AutoEquipEquippedChar ~= char then
+			AutoEquipEquippedChar = char
+			task.spawn(function()
+				task.wait(0.25)
+				if Library.Unloaded or LocalPlayer.Character ~= char then
+					return
+				end
+				if not (Library.Toggles.AutoFireAutoEquip and Library.Toggles.AutoFireAutoEquip.Value) then
+					return
+				end
+				pcall(function()
+					VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.One, false, game)
+					task.wait(0.02)
+					VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.One, false, game)
+				end)
+			end)
+		end
+	end
+
+	if LocalPlayer.Character then
+		task.spawn(BindLocalCharacterUtility, LocalPlayer.Character)
+	end
+	Library:Connect(LocalPlayer.CharacterAdded, function(char)
+		task.spawn(BindLocalCharacterUtility, char)
+	end)
+
+	local function StartDeadLockLoop()
+		if DeadLockConn then
+			DeadLockConn:Disconnect()
+			DeadLockConn = nil
+		end
+		DeadLockConn = RunService.Heartbeat:Connect(function()
+			if Library.Unloaded or not (Library.Toggles.UtilityDeadLock and Library.Toggles.UtilityDeadLock.Value) then
+				return
+			end
+			local char = LocalPlayer.Character
+			if char then
+				local hum = char:FindFirstChildOfClass("Humanoid")
+				if hum and hum.Health > 0 then
+					pcall(function()
+						hum.Health = 0
+						hum:ChangeState(Enum.HumanoidStateType.Dead)
+					end)
+				end
+			end
+		end)
+	end
+
+	local function StopDeadLockLoop()
+		if DeadLockConn then
+			DeadLockConn:Disconnect()
+			DeadLockConn = nil
+		end
+	end
+
+	local TrackedEnemyDeaths = {}
+	local function WatchPlayerCharacterForKillRespawn(plr, char)
+		if not plr or plr == LocalPlayer or not char then
+			return
+		end
+		local hum = char:FindFirstChildOfClass("Humanoid")
+		local function TriggerIfEnabled()
+			if Library.Unloaded or TrackedEnemyDeaths[char] then
+				return
+			end
+			TrackedEnemyDeaths[char] = true
+			if Library.Toggles.UtilityKillRespawn and Library.Toggles.UtilityKillRespawn.Value then
+				local now = os.clock()
+				if (now - LastKillRespawnClock) > 0.35 then
+					LastKillRespawnClock = now
+					ForceKillLocalCharacter()
+				end
+			end
+		end
+
+		if hum then
+			hum.Died:Connect(TriggerIfEnabled)
+		end
+		char.AncestryChanged:Connect(function(_, parent)
+			if not parent then
+				TriggerIfEnabled()
+			end
+		end)
+	end
+
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr ~= LocalPlayer then
+			if plr.Character then
+				WatchPlayerCharacterForKillRespawn(plr, plr.Character)
+			end
+			Library:Connect(plr.CharacterAdded, function(char)
+				WatchPlayerCharacterForKillRespawn(plr, char)
+			end)
+		end
+	end
+	Library:Connect(Players.PlayerAdded, function(plr)
+		if plr ~= LocalPlayer then
+			Library:Connect(plr.CharacterAdded, function(char)
+				WatchPlayerCharacterForKillRespawn(plr, char)
+			end)
+		end
+	end)
+
+	UtilityBox:AddToggle("UtilityBackTrack", {
+		Text = "BackTrack",
+		Default = false,
+		Callback = function(value)
+			if not value then
+				BackTrackPendingReturn = false
+			end
+		end,
+	})
+
+	UtilityBox:AddToggle("UtilityKillRespawn", {
+		Text = "Kill Respawn (FF)",
+		Default = false,
+	})
+
+	UtilityBox:AddToggle("UtilityDeadLock", {
+		Text = "Dead Lock",
+		Default = false,
+		Callback = function(value)
+			if value then
+				StartDeadLockLoop()
+				ForceKillLocalCharacter()
+			else
+				StopDeadLockLoop()
+			end
+		end,
+	})
+
+	-- =========================================================================
+	-- SETTINGS TAB
+	-- =========================================================================
+	local PlayersBox = SettingsTab:AddLeftGroupbox("Players")
+
+	local PlayerDropdown = PlayersBox:AddDropdown("PlayerList", {
+		Text = "Players",
+		Values = {},
+		SkipSave = true,
+	})
+
+	local function RefreshPlayers()
+		local list = {}
+		for _, player in ipairs(Players:GetPlayers()) do
+			if player ~= LocalPlayer then
+				table.insert(list, player.Name)
+			end
+		end
+		table.sort(list)
+		PlayerDropdown:SetValues(list)
+	end
+
+	Library:Connect(Players.PlayerAdded, RefreshPlayers)
+	Library:Connect(Players.PlayerRemoving, function()
+		task.delay(0.1, RefreshPlayers)
+	end)
+	RefreshPlayers()
+
+	local function SelectedPlayer()
+		local name = PlayerDropdown.Value
+		return name and Players:FindFirstChild(name)
+	end
+
+	PlayersBox:AddButton({
+		Text = "Spectate",
+		Func = function()
+			local target = SelectedPlayer()
+			if not target then
+				Library:Notify("Select a player first", 2)
+				return
+			end
+			local humanoid = target.Character and target.Character:FindFirstChildOfClass("Humanoid")
+			if not humanoid then
+				Library:Notify(target.Name .. " has no character", 2)
+				return
+			end
+			workspace.CurrentCamera.CameraSubject = humanoid
+			Library:Notify("Spectating " .. target.Name, 2)
+		end,
+	})
+
+	PlayersBox:AddButton({
+		Text = "Unspectate",
+		Func = function()
+			local humanoid = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+			if humanoid then
+				workspace.CurrentCamera.CameraSubject = humanoid
+				Library:Notify("Stopped spectating", 2)
+			end
+		end,
+	})
+
+	local FlingActive = false
+	local FlingConn
+	local FlingBav
+
+	local function StopFling()
+		FlingActive = false
+		if FlingConn then
+			FlingConn:Disconnect()
+			FlingConn = nil
+		end
+		if FlingBav then
+			pcall(function()
+				FlingBav:Destroy()
+			end)
+			FlingBav = nil
+		end
+		FlingAutoNoclip = false
+		SyncNoclipState()
+	end
+
+	local function FlingTargetPlayer(target)
+		local myChar = LocalPlayer.Character
+		local myHum = myChar and myChar:FindFirstChildOfClass("Humanoid")
+		local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+		local tChar = target and target.Character
+		local tRoot = tChar and (tChar:FindFirstChild("HumanoidRootPart") or tChar:FindFirstChild("Torso") or tChar:FindFirstChild("UpperTorso"))
+
+		if not myChar or not myHum or not myRoot then
+			Library:Notify("Your character is missing", 2)
+			return
+		end
+		if not tRoot then
+			Library:Notify(target.Name .. " has no character", 2)
+			return
+		end
+
+		if FlingActive then
+			StopFling()
+		end
+
+		FlingActive = true
+		FlingAutoNoclip = true
+		SyncNoclipState()
+
+		local savedCFrame = myRoot.CFrame
+		local savedWalkSpeed = myHum.WalkSpeed
+		local savedJumpPower = myHum.JumpPower
+
+		myHum.WalkSpeed = 0
+		myHum.JumpPower = 0
+
+		local bav = Instance.new("BodyAngularVelocity")
+		bav.Name = "GgEzFlingSpin"
+		bav.AngularVelocity = Vector3.new(0, 99999, 0)
+		bav.MaxTorque = Vector3.new(0, math.huge, 0)
+		bav.P = math.huge
+		bav.Parent = myRoot
+		FlingBav = bav
+
+		Library:Notify("Flinging " .. target.Name .. "...", 2)
+
+		local startTime = os.clock()
+		local angle = 0
+		FlingConn = RunService.Heartbeat:Connect(function()
+			if not FlingActive or Library.Unloaded then
+				StopFling()
+				return
+			end
+			local curMyChar = LocalPlayer.Character
+			local curMyRoot = curMyChar and curMyChar:FindFirstChild("HumanoidRootPart")
+			local curTChar = target.Character
+			local curTHum = curTChar and curTChar:FindFirstChildOfClass("Humanoid")
+			local curTRoot = curTChar and (curTChar:FindFirstChild("HumanoidRootPart") or curTChar:FindFirstChild("Torso") or curTChar:FindFirstChild("UpperTorso"))
+
+			local elapsed = os.clock() - startTime
+			if not curMyRoot or not curTRoot or (curTHum and curTHum.Health <= 0) or curTRoot.AssemblyLinearVelocity.Magnitude > 250 or elapsed > 2.2 then
+				StopFling()
+				if curMyRoot then
+					curMyRoot.AssemblyLinearVelocity = Vector3.zero
+					curMyRoot.AssemblyAngularVelocity = Vector3.zero
+					curMyRoot.CFrame = savedCFrame
+				end
+				if myHum and myHum.Parent then
+					myHum.WalkSpeed = savedWalkSpeed
+					myHum.JumpPower = savedJumpPower
+					myHum:ChangeState(Enum.HumanoidStateType.GettingUp)
+				end
+				return
+			end
+
+			angle += 100
+			local velOffset = curTRoot.AssemblyLinearVelocity * 0.25
+			local offset = CFrame.new(0, 1.5, 0) + velOffset + Vector3.new(math.cos(angle) * 1.2, 0, math.sin(angle) * 1.2)
+			curMyRoot.CFrame = CFrame.new(curTRoot.Position) * offset * CFrame.Angles(math.rad(angle), 0, 0)
+			curMyRoot.AssemblyLinearVelocity = Vector3.new(9e7, 9e7 * 10, 9e7)
+			curMyRoot.AssemblyAngularVelocity = Vector3.new(9e8, 9e8, 9e8)
+		end)
+	end
+
+	PlayersBox:AddButton({
+		Text = "Fling",
+		Func = function()
+			local target = SelectedPlayer()
+			if not target then
+				Library:Notify("Select a player first", 2)
+				return
+			end
+			FlingTargetPlayer(target)
+		end,
+	})
+
+	PlayersBox:AddButton({
+		Text = "Whitelist",
+		Func = function()
+			local target = SelectedPlayer()
+			if not target then
+				Library:Notify("Select a player first", 2)
+				return
+			end
+			if Library.Whitelist[target.UserId] then
+				Library.Whitelist[target.UserId] = nil
+				Library:Notify(target.Name .. " removed from whitelist", 2)
+			else
+				Library.Whitelist[target.UserId] = true
+				Library:Notify(target.Name .. " added to whitelist", 2)
+			end
+		end,
+	})
+
+	local TeamsBox = SettingsTab:AddLeftGroupbox("Teams")
+
+	local TeamDropdown = TeamsBox:AddDropdown("TeamList", {
+		Text = "Teams",
+		Values = {},
+		SkipSave = true,
+	})
+
+	local function RefreshTeams()
+		local list = {}
+		for _, team in ipairs(TeamsService:GetTeams()) do
+			table.insert(list, team.Name)
+		end
+		table.sort(list)
+		TeamDropdown:SetValues(list)
+	end
+
+	Library:Connect(TeamsService.ChildAdded, RefreshTeams)
+	Library:Connect(TeamsService.ChildRemoved, function()
+		task.delay(0.1, RefreshTeams)
+	end)
+	RefreshTeams()
+
+	TeamsBox:AddButton({
+		Text = "Whitelist Team",
+		Func = function()
+			local name = TeamDropdown.Value
+			if not name then
+				Library:Notify("Select a team first", 2)
+				return
+			end
+			Library.WhitelistedTeams[name] = true
+			Library:Notify(name .. " added to team whitelist", 2)
+		end,
+	})
+
+	TeamsBox:AddButton({
+		Text = "Unwhitelist Team",
+		Func = function()
+			local name = TeamDropdown.Value
+			if not name then
+				Library:Notify("Select a team first", 2)
+				return
+			end
+			Library.WhitelistedTeams[name] = nil
+			Library:Notify(name .. " removed from team whitelist", 2)
+		end,
+	})
+
+	local KeybindListFrame
+	local KeybindListLabel
+	local KeybindListLine
+
+	local function EnsureKeybindPanel()
+		if KeybindListFrame and KeybindListFrame.Parent then
+			return
+		end
+		if not Library.Gui then
+			return
+		end
+		local outer = Instance.new("Frame")
+		outer.Name = "GgEzKeybinds"
+		outer.Position = UDim2.fromOffset(10, 42)
+		outer.Size = UDim2.fromOffset(175, 24)
+		outer.AutomaticSize = Enum.AutomaticSize.Y
+		outer.BackgroundColor3 = Color3.new(0, 0, 0)
+		outer.BorderSizePixel = 0
+		outer.Visible = false
+		outer.Parent = Library.Gui
+
+		local frame = Instance.new("Frame")
+		frame.Position = UDim2.fromOffset(1, 1)
+		frame.Size = UDim2.new(1, -2, 1, -2)
+		frame.AutomaticSize = Enum.AutomaticSize.Y
+		frame.BackgroundColor3 = Library.BackgroundColor
+		frame.BorderSizePixel = 0
+		frame.Parent = outer
+
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = Library.OutlineColor
+		stroke.Thickness = 1
+		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		stroke.Parent = frame
+
+		local line = Instance.new("Frame")
+		line.Size = UDim2.new(1, 0, 0, 2)
+		line.BackgroundColor3 = Library.AccentColor
+		line.BorderSizePixel = 0
+		line.Parent = frame
+		KeybindListLine = line
+
+		local title = Instance.new("TextLabel")
+		title.Position = UDim2.fromOffset(6, 4)
+		title.Size = UDim2.new(1, -12, 0, 16)
+		title.BackgroundTransparency = 1
+		title.Font = Library.Font
+		title.TextSize = Library.TextSize
+		title.TextColor3 = Library.FontColor
+		title.TextStrokeTransparency = 0
+		title.Text = "Keybinds"
+		title.TextXAlignment = Enum.TextXAlignment.Left
+		title.Parent = frame
+
+		local lbl = Instance.new("TextLabel")
+		lbl.Position = UDim2.fromOffset(6, 22)
+		lbl.Size = UDim2.new(1, -12, 0, 0)
+		lbl.AutomaticSize = Enum.AutomaticSize.Y
+		lbl.BackgroundTransparency = 1
+		lbl.Font = Library.Font
+		lbl.TextSize = math.max(12, Library.TextSize - 1)
+		lbl.TextColor3 = Library.FontColor
+		lbl.TextStrokeTransparency = 0
+		lbl.TextXAlignment = Enum.TextXAlignment.Left
+		lbl.TextYAlignment = Enum.TextYAlignment.Top
+		lbl.Text = ""
+		lbl.Parent = frame
+
+		local pad = Instance.new("UIPadding")
+		pad.PaddingBottom = UDim.new(0, 6)
+		pad.Parent = frame
+
+		Library:OnTheme(function()
+			if frame.Parent then
+				frame.BackgroundColor3 = Library.BackgroundColor
+				stroke.Color = Library.OutlineColor
+				line.BackgroundColor3 = Library.AccentColor
+				title.TextColor3 = Library.FontColor
+				lbl.TextColor3 = Library.FontColor
+			end
+		end)
+
+		local dragging = false
+		local startInput
+		local startPos
+		outer.InputBegan:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				dragging = true
+				startInput = input.Position
+				startPos = outer.Position
+				local conn
+				conn = input.Changed:Connect(function()
+					if input.UserInputState == Enum.UserInputState.End then
+						dragging = false
+						conn:Disconnect()
+					end
+				end)
+			end
+		end)
+		Library:Connect(UserInputService.InputChanged, function(input)
+			if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+				local delta = input.Position - startInput
+				outer.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+			end
+		end)
+
+		KeybindListFrame = outer
+		KeybindListLabel = lbl
+	end
+
+	local KeybindEntries = {
+		{ Label = "Aimbot", Option = "AimbotKey", Toggle = "AimbotEnabled" },
+		{ Label = "Silent", Option = "SilentKey", Toggle = "SilentEnabled" },
+		{ Label = "Speed", Option = "SpeedKey", Toggle = "PlayerSpeed" },
+		{ Label = "Fly", Option = "FlyKey", Toggle = "PlayerFly" },
+		{ Label = "Noclip", Option = "NoclipKey", Toggle = "PlayerNoclip" },
+		{ Label = "Menu", Option = "MenuKeybind", AlwaysVisible = true },
+	}
+
+	local function RefreshKeybindPanel()
+		local show = Library.Toggles.ShowKeybinds and Library.Toggles.ShowKeybinds.Value
+		if not show then
+			if KeybindListFrame then
+				KeybindListFrame.Visible = false
+			end
+			return
+		end
+		EnsureKeybindPanel()
+		if not KeybindListFrame or not KeybindListLabel then
+			return
+		end
+		KeybindListFrame.Visible = true
+		local lines = {}
+		for _, item in ipairs(KeybindEntries) do
+			local kp = Library.Options[item.Option]
+			local tgl = item.Toggle and Library.Toggles[item.Toggle]
+			local keyName = (kp and kp.Key) or "None"
+			local active = item.AlwaysVisible or (tgl and tgl.Value) or (kp and kp.Toggled)
+			if keyName ~= "None" or item.AlwaysVisible then
+				local stateTag = active and "[ON]" or "[OFF]"
+				table.insert(lines, string.format("%s: [%s] %s", item.Label, keyName, stateTag))
+			end
+		end
+		KeybindListLabel.Text = #lines > 0 and table.concat(lines, "\n") or "None bound"
+	end
+
+	local MenuBox = SettingsTab:AddLeftGroupbox("Menu")
+
+	MenuBox:AddToggle("ShowWatermark", {
+		Text = "Show Watermark",
+		Default = true,
+		Callback = function(value)
+			if Library.Watermark then
+				Library.Watermark.Visible = value
+			end
+		end,
+	})
+
+	MenuBox:AddToggle("ShowKeybinds", {
+		Text = "Show Keybinds",
+		Default = false,
+		Callback = function()
+			RefreshKeybindPanel()
+		end,
+	})
+
+	MenuBox:AddLabel("Menu Keybind"):AddKeyPicker("MenuKeybind", {
+		Default = "End",
+		Mode = "Toggle",
+		Callback = function()
+			Library:SetVisible(not Library.Visible)
+			RefreshKeybindPanel()
+		end,
+	})
+
+	MenuBox:AddButton({
+		Text = "Unload",
+		Func = function()
+			Library:Unload()
+		end,
+	})
+
+	local ThemeBox = SettingsTab:AddRightGroupbox("Theme")
+
+	ThemeBox:AddLabel("Background Color"):AddColorPicker("BackgroundColor", {
+		Default = Color3.fromRGB(20, 20, 20),
+		Title = "Background Color",
+		Callback = function(color)
+			Library:SetThemeColor("BackgroundColor", color)
+		end,
+	})
+
+	ThemeBox:AddLabel("Main Color"):AddColorPicker("MainColor", {
+		Default = Color3.fromRGB(22, 22, 22),
+		Title = "Main Color",
+		Callback = function(color)
+			Library:SetThemeColor("MainColor", color)
+		end,
+	})
+
+	ThemeBox:AddLabel("Accent Color"):AddColorPicker("AccentColor", {
+		Default = Library.AccentColor,
+		Title = "Accent Color",
+		Callback = function(color)
+			Library:SetThemeColor("AccentColor", color)
+		end,
+	})
+
+	ThemeBox:AddLabel("Outline Color"):AddColorPicker("OutlineColor", {
+		Default = Library.OutlineColor,
+		Title = "Outline Color",
+		Callback = function(color)
+			Library:SetThemeColor("OutlineColor", color)
+		end,
+	})
+
+	ThemeBox:AddLabel("Font Color"):AddColorPicker("FontColor", {
+		Default = Library.FontColor,
+		Title = "Font Color",
+		Callback = function(color)
+			Library:SetThemeColor("FontColor", color)
+		end,
+	})
+
+	ThemeBox:AddDropdown("ThemeList", {
+		Text = "Theme List",
+		Values = Library.ThemeOrder,
+		Default = "Default",
+		SkipSave = true,
+		Callback = function(themeName)
+			if themeName then
+				Library:ApplyTheme(themeName)
+			end
+		end,
+	})
+
+	local ConfigBox = SettingsTab:AddRightGroupbox("Configs")
+
+	local ConfigName = ConfigBox:AddInput("ConfigName", {
+		Text = "Config Name",
+		Placeholder = "Enter name...",
+		SkipSave = true,
+	})
+
+	local ConfigList = ConfigBox:AddDropdown("ConfigList", {
+		Text = "Saved Configs",
+		Values = Library:ConfigList(),
+		SkipSave = true,
+	})
+
+	local function RefreshConfigs()
+		ConfigList:SetValues(Library:ConfigList())
+	end
+
+	local function CleanName(value)
+		local cleaned = (value or ""):gsub("[^%w%-_ ]", "")
+		return cleaned:match("^%s*(.-)%s*$")
+	end
+
+	ConfigBox:AddButton({
+		Text = "Load Config",
+		Func = function()
+			if not Library.HasFS then
+				Library:Notify("File saving is not supported here", 3)
+				return
+			end
+			local name = ConfigList.Value
+			if not name then
+				Library:Notify("Select a config first", 2)
+				return
+			end
+			if Library:LoadConfig(name) then
+				Library:Notify("Loaded config: " .. name, 2)
+			else
+				Library:Notify("Failed to load config", 2)
+			end
+		end,
+	})
+
+	ConfigBox:AddButton({
+		Text = "Save Config",
+		Func = function()
+			if not Library.HasFS then
+				Library:Notify("File saving is not supported here", 3)
+				return
+			end
+			local name = CleanName(ConfigName.Value)
+			if name == "" then
+				name = ConfigList.Value or ""
+			end
+			if name == "" then
+				Library:Notify("Enter a config name", 2)
+				return
+			end
+			if Library:SaveConfig(name) then
+				RefreshConfigs()
+				ConfigList:SetValue(name, true)
+				Library:Notify("Saved config: " .. name, 2)
+			else
+				Library:Notify("Failed to save config", 2)
+			end
+		end,
+	})
+
+	ConfigBox:AddButton({
+		Text = "Delete Config",
+		Func = function()
+			if not Library.HasFS then
+				Library:Notify("File saving is not supported here", 3)
+				return
+			end
+			local name = ConfigList.Value
+			if not name then
+				Library:Notify("Select a config first", 2)
+				return
+			end
+			if Library:DeleteConfig(name) then
+				RefreshConfigs()
+				Library:Notify("Deleted config: " .. name, 2)
+			else
+				Library:Notify("Failed to delete config", 2)
+			end
+		end,
+	})
+
+	-- =========================================================================
+	-- RUNTIME ENGINE
+	-- =========================================================================
+	local HasDrawing = typeof(Drawing) == "table" and typeof(Drawing.new) == "function"
+	local VisualObjects = {}
+	local ChamsPartCache = {}
+	local ChamsHighlights = {}
+	local ChamsModes = {}
+	local CombatCheckCache = {}
+
+	local function NewDrawing(class, props)
+		if not HasDrawing then
+			return nil
+		end
+		local ok, obj = pcall(function()
+			local d = Drawing.new(class)
+			for k, v in pairs(props or {}) do
+				d[k] = v
+			end
+			return d
+		end)
+		return ok and obj or nil
+	end
+
+	local AimbotFovOutline = NewDrawing("Circle", {
+		Thickness = 3,
+		NumSides = 32,
+		Filled = false,
+		Visible = false,
+		ZIndex = 3,
+	})
+
+	local AimbotFovCircle = NewDrawing("Circle", {
+		Thickness = 1.5,
+		NumSides = 32,
+		Filled = false,
+		Visible = false,
+		ZIndex = 4,
+	})
+
+	local FovSegOutlines = {}
+	local FovSegMains = {}
+	for _ = 1, 32 do
+		table.insert(FovSegOutlines, NewDrawing("Line", { Thickness = 3.5, Visible = false, ZIndex = 3 }))
+		table.insert(FovSegMains, NewDrawing("Line", { Thickness = 1.5, Visible = false, ZIndex = 4 }))
+	end
+
+	local SilentFovOutline = NewDrawing("Circle", {
+		Thickness = 3,
+		NumSides = 32,
+		Filled = false,
+		Visible = false,
+		ZIndex = 3,
+	})
+
+	local SilentFovCircle = NewDrawing("Circle", {
+		Thickness = 1.5,
+		NumSides = 32,
+		Filled = false,
+		Visible = false,
+		ZIndex = 4,
+	})
+
+	local SilentSegOutlines = {}
+	local SilentSegMains = {}
+	for _ = 1, 32 do
+		table.insert(SilentSegOutlines, NewDrawing("Line", { Thickness = 3.5, Visible = false, ZIndex = 3 }))
+		table.insert(SilentSegMains, NewDrawing("Line", { Thickness = 1.5, Visible = false, ZIndex = 4 }))
+	end
+
+	local function DestroyFovSegmented()
+		for i = 1, 32 do
+			if FovSegOutlines[i] then pcall(function() FovSegOutlines[i]:Remove() end) end
+			if FovSegMains[i] then pcall(function() FovSegMains[i]:Remove() end) end
+		end
+	end
+
+	local function DestroySilentFovSegmented()
+		for i = 1, 32 do
+			if SilentSegOutlines[i] then pcall(function() SilentSegOutlines[i]:Remove() end) end
+			if SilentSegMains[i] then pcall(function() SilentSegMains[i]:Remove() end) end
+		end
+	end
+
+	local function UpdateCircleFov(circleMain, circleOut, segMains, segOuts, visible, pos, radius, segments, color, outlineEnabled)
+		local segCount = math.clamp(math.floor((segments or 32) + 0.5), 4, 32)
+		if not visible then
+			if circleMain then pcall(function() circleMain.Visible = false end) end
+			if circleOut then pcall(function() circleOut.Visible = false end) end
+			for i = 1, 32 do
+				if segOuts[i] then segOuts[i].Visible = false end
+				if segMains[i] then segMains[i].Visible = false end
+			end
+			return
+		end
+
+		if circleMain then
+			pcall(function() circleMain.NumSides = segCount end)
+		end
+		if circleOut then
+			pcall(function() circleOut.NumSides = segCount end)
+		end
+
+		if segCount >= 32 then
+			for i = 1, 32 do
+				if segOuts[i] then segOuts[i].Visible = false end
+				if segMains[i] then segMains[i].Visible = false end
+			end
+			if circleMain then
+				circleMain.Visible = true
+				circleMain.Position = pos
+				circleMain.Radius = radius
+				circleMain.Color = color
+			end
+			if circleOut then
+				circleOut.Visible = outlineEnabled
+				if outlineEnabled then
+					circleOut.Position = pos
+					circleOut.Radius = radius
+					circleOut.Color = Color3.new(0, 0, 0)
+				end
+			end
+			return
+		end
+
+		if circleMain then circleMain.Visible = false end
+		if circleOut then circleOut.Visible = false end
+
+		local step = (math.pi * 2) / segCount
+		for i = 1, 32 do
+			local outLine = segOuts[i]
+			local mainLine = segMains[i]
+			if i <= segCount then
+				local a0 = (i - 1) * step
+				local a1 = i * step
+				local pA = pos + Vector2.new(math.cos(a0) * radius, math.sin(a0) * radius)
+				local pB = pos + Vector2.new(math.cos(a1) * radius, math.sin(a1) * radius)
+
+				if outLine then
+					outLine.Visible = outlineEnabled
+					if outlineEnabled then
+						outLine.From = pA
+						outLine.To = pB
+						outLine.Color = Color3.new(0, 0, 0)
+					end
+				end
+				if mainLine then
+					mainLine.Visible = true
+					mainLine.From = pA
+					mainLine.To = pB
+					mainLine.Color = color
+				end
+			else
+				if outLine then outLine.Visible = false end
+				if mainLine then mainLine.Visible = false end
+			end
+		end
+	end
+
+	local function UpdateFovDisplay(visible, pos, radius, segments, color, outlineEnabled)
+		UpdateCircleFov(AimbotFovCircle, AimbotFovOutline, FovSegMains, FovSegOutlines, visible, pos, radius, segments, color, outlineEnabled)
+	end
+
+	local function UpdateSilentFovDisplay(visible, pos, radius, segments, color, outlineEnabled)
+		UpdateCircleFov(SilentFovCircle, SilentFovOutline, SilentSegMains, SilentSegOutlines, visible, pos, radius, segments, color, outlineEnabled)
+	end
+
+	local CrosshairLines = {}
+	local CrosshairOutlines = {}
+	for _ = 1, 4 do
+		table.insert(CrosshairOutlines, NewDrawing("Line", { Thickness = 4, Visible = false, ZIndex = 4 }))
+		table.insert(CrosshairLines, NewDrawing("Line", { Thickness = 2, Visible = false, ZIndex = 5 }))
+	end
+
+	local CrosshairDotOutline = NewDrawing("Circle", { Thickness = 2, NumSides = 16, Filled = true, Visible = false, ZIndex = 4 })
+	local CrosshairDotMain = NewDrawing("Circle", { Thickness = 1, NumSides = 16, Filled = true, Visible = false, ZIndex = 5 })
+	local CrosshairTextGg = NewDrawing("Text", { Center = false, Outline = true, Size = 18, Visible = false, ZIndex = 6, Text = "Gg", Color = Color3.fromRGB(255, 255, 255) })
+	local CrosshairTextEz = NewDrawing("Text", { Center = false, Outline = true, Size = 18, Visible = false, ZIndex = 6, Text = "Ez", Color = Color3.fromRGB(255, 255, 255) })
+
+	local CrosshairSpinAngle = 0
+
+	local function HideCrosshair()
+		for i = 1, 4 do
+			if CrosshairOutlines[i] then CrosshairOutlines[i].Visible = false end
+			if CrosshairLines[i] then CrosshairLines[i].Visible = false end
+		end
+		if CrosshairDotOutline then CrosshairDotOutline.Visible = false end
+		if CrosshairDotMain then CrosshairDotMain.Visible = false end
+		if CrosshairTextGg then CrosshairTextGg.Visible = false end
+		if CrosshairTextEz then CrosshairTextEz.Visible = false end
+	end
+
+	local function DestroyCrosshair()
+		for i = 1, 4 do
+			if CrosshairOutlines[i] then pcall(function() CrosshairOutlines[i]:Remove() end) end
+			if CrosshairLines[i] then pcall(function() CrosshairLines[i]:Remove() end) end
+		end
+		if CrosshairDotOutline then pcall(function() CrosshairDotOutline:Remove() end) end
+		if CrosshairDotMain then pcall(function() CrosshairDotMain:Remove() end) end
+		if CrosshairTextGg then pcall(function() CrosshairTextGg:Remove() end) end
+		if CrosshairTextEz then pcall(function() CrosshairTextEz:Remove() end) end
+	end
+
+	local function HideVisual(entry)
+		if not entry then
+			return
+		end
+		for _, d in pairs(entry.Drawings) do
+			if d then
+				pcall(function()
+					d.Visible = false
+				end)
+			end
+		end
+		for _, cLine in ipairs(entry.CornerOutline or {}) do
+			pcall(function()
+				cLine.Visible = false
+			end)
+		end
+		for _, cLine in ipairs(entry.CornerMain or {}) do
+			pcall(function()
+				cLine.Visible = false
+			end)
+		end
+		for _, sLine in ipairs(entry.Skeleton or {}) do
+			pcall(function()
+				sLine.Visible = false
+			end)
+		end
+	end
+
+	local function DestroyVisual(entry)
+		if not entry then
+			return
+		end
+		for _, d in pairs(entry.Drawings) do
+			if d then
+				pcall(function()
+					d:Remove()
+				end)
+			end
+		end
+		for _, cLine in ipairs(entry.CornerOutline or {}) do
+			pcall(function()
+				cLine:Remove()
+			end)
+		end
+		for _, cLine in ipairs(entry.CornerMain or {}) do
+			pcall(function()
+				cLine:Remove()
+			end)
+		end
+		for _, sLine in ipairs(entry.Skeleton or {}) do
+			pcall(function()
+				sLine:Remove()
+			end)
+		end
+	end
+
+	local function EnsurePlayerVisual(player)
+		if VisualObjects[player] then
+			return VisualObjects[player]
+		end
+
+		local cornerOutline = {}
+		local cornerMain = {}
+		for _ = 1, 8 do
+			table.insert(cornerOutline, NewDrawing("Line", { Thickness = 3, Visible = false, ZIndex = 1 }))
+			table.insert(cornerMain, NewDrawing("Line", { Thickness = 1.5, Visible = false, ZIndex = 2 }))
+		end
+
+		local skeleton = {}
+		for _ = 1, 14 do
+			table.insert(skeleton, NewDrawing("Line", { Thickness = 1.5, Visible = false, ZIndex = 2 }))
+		end
+
+		local entry = {
+			Drawings = {
+				BoxOutline = NewDrawing("Square", { Thickness = 3, Filled = false, Visible = false, ZIndex = 1 }),
+				BoxMain = NewDrawing("Square", { Thickness = 1.5, Filled = false, Visible = false, ZIndex = 2 }),
+				HealthOutline = NewDrawing("Square", { Thickness = 1, Filled = true, Visible = false, ZIndex = 1 }),
+				HealthFill = NewDrawing("Square", { Thickness = 1, Filled = true, Visible = false, ZIndex = 2 }),
+				HeadDotOutline = NewDrawing("Circle", { Thickness = 2, NumSides = 20, Filled = false, Visible = false, ZIndex = 1 }),
+				HeadDot = NewDrawing("Circle", { Thickness = 1, NumSides = 20, Filled = true, Visible = false, ZIndex = 2 }),
+				TracerOutline = NewDrawing("Line", { Thickness = 3, Visible = false, ZIndex = 1 }),
+				TracerMain = NewDrawing("Line", { Thickness = 1.5, Visible = false, ZIndex = 2 }),
+				NameText = NewDrawing("Text", { Center = true, Outline = true, Size = 13, Visible = false, ZIndex = 3 }),
+				DistanceText = NewDrawing("Text", { Center = true, Outline = true, Size = 12, Visible = false, ZIndex = 3 }),
+				ToolText = NewDrawing("Text", { Center = true, Outline = true, Size = 12, Visible = false, ZIndex = 3 }),
+				OofArrowOutline = NewDrawing("Triangle", { Thickness = 2, Filled = false, Visible = false, ZIndex = 1 }),
+				OofArrow = NewDrawing("Triangle", { Thickness = 1, Filled = true, Visible = false, ZIndex = 2 }),
+			},
+			CornerOutline = cornerOutline,
+			CornerMain = cornerMain,
+			Skeleton = skeleton,
+		}
+
+		VisualObjects[player] = entry
+		return entry
+	end
+
+	local function RestoreChamsPartsForChar(char)
+		if not char then
+			return
+		end
+		for part, props in pairs(ChamsPartCache) do
+			if part and part:IsDescendantOf(char) then
+				if part.Parent then
+					pcall(function()
+						part.Material = props.Material
+						part.Transparency = props.Transparency
+						part.Color = props.Color
+					end)
+				end
+				ChamsPartCache[part] = nil
+			end
+		end
+	end
+
+	local function RestoreAllChamsParts()
+		for part, props in pairs(ChamsPartCache) do
+			if part and part.Parent then
+				pcall(function()
+					part.Material = props.Material
+					part.Transparency = props.Transparency
+					part.Color = props.Color
+				end)
+			end
+		end
+		table.clear(ChamsPartCache)
+	end
+
+	local function ApplyChamsForChar(player, char, color, mode, outlineEnabled)
+		if not char then
+			return
+		end
+		if ChamsModes[player] ~= mode then
+			RestoreChamsPartsForChar(char)
+			ChamsModes[player] = mode
+		end
+
+		local hl = ChamsHighlights[player]
+		if not hl or not hl.Parent then
+			hl = Instance.new("Highlight")
+			hl.Name = "GgEzChams"
+			ChamsHighlights[player] = hl
+		end
+		hl.Adornee = char
+		hl.Parent = char
+		hl.Enabled = true
+		hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+		hl.FillColor = color
+		hl.OutlineColor = outlineEnabled and Color3.new(0, 0, 0) or color
+
+		if mode == "Cleanest" then
+			hl.FillTransparency = 0.58
+			hl.OutlineTransparency = outlineEnabled and 0.15 or 0.75
+			return
+		elseif mode == "Filled" then
+			hl.FillTransparency = 0.2
+			hl.OutlineTransparency = outlineEnabled and 0 or 0.45
+			return
+		elseif mode == "Wireframe" then
+			hl.FillTransparency = 1
+			hl.OutlineColor = color
+			hl.OutlineTransparency = 0
+			for _, obj in ipairs(char:GetDescendants()) do
+				if obj:IsA("BasePart") and obj.Name ~= "HumanoidRootPart" then
+					if ChamsPartCache[obj] == nil then
+						ChamsPartCache[obj] = {
+							Material = obj.Material,
+							Transparency = obj.Transparency,
+							Color = obj.Color,
+						}
+					end
+					pcall(function()
+						obj.Color = color
+						obj.Material = Enum.Material.ForceField
+						obj.Transparency = 0.35
+					end)
+				end
+			end
+			return
+		elseif mode == "Textured" then
+			hl.FillTransparency = 0.45
+			hl.OutlineTransparency = outlineEnabled and 0.1 or 0.6
+			for _, obj in ipairs(char:GetDescendants()) do
+				if obj:IsA("BasePart") and obj.Name ~= "HumanoidRootPart" then
+					if ChamsPartCache[obj] == nil then
+						ChamsPartCache[obj] = {
+							Material = obj.Material,
+							Transparency = obj.Transparency,
+							Color = obj.Color,
+						}
+					end
+					pcall(function()
+						obj.Color = color
+						obj.Material = Enum.Material.DiamondPlate
+					end)
+				end
+			end
+			return
+		elseif mode == "Solid" then
+			hl.FillTransparency = 0
+			hl.OutlineTransparency = outlineEnabled and 0 or 0.25
+			for _, obj in ipairs(char:GetDescendants()) do
+				if obj:IsA("BasePart") and obj.Name ~= "HumanoidRootPart" then
+					if ChamsPartCache[obj] == nil then
+						ChamsPartCache[obj] = {
+							Material = obj.Material,
+							Transparency = obj.Transparency,
+							Color = obj.Color,
+						}
+					end
+					pcall(function()
+						obj.Color = color
+						obj.Material = Enum.Material.Neon
+						obj.Transparency = 0
+					end)
+				end
+			end
+		end
+	end
+
+	local function RemoveChamsForPlayer(player)
+		RestoreChamsPartsForChar(player and player.Character)
+		ChamsModes[player] = nil
+		local hl = ChamsHighlights[player]
+		if hl then
+			pcall(function()
+				hl:Destroy()
+			end)
+			ChamsHighlights[player] = nil
+		end
+	end
+
+	local function GetCachedCharState(char, hum)
+		local now = os.clock()
+		local c = CombatCheckCache[char]
+		if c and (now - c.t) < 0.25 then
+			return c
+		end
+
+		local parts = 0
+		local invisibleParts = 0
+		local hasFF = false
+		local inVehicle = (hum and (hum.SeatPart ~= nil or hum.Sit)) or false
+
+		for _, obj in ipairs(char:GetChildren()) do
+			if obj:IsA("ForceField") then
+				hasFF = true
+			elseif obj:IsA("BasePart") and obj.Name ~= "HumanoidRootPart" then
+				parts += 1
+				if obj.Transparency >= 0.92 then
+					invisibleParts += 1
+				end
+			end
+		end
+
+		local state = {
+			t = now,
+			invisible = (parts > 0 and invisibleParts == parts),
+			forceField = hasFF,
+			inVehicle = inVehicle,
+		}
+		CombatCheckCache[char] = state
+		return state
+	end
+
+	local function ShouldSkipPlayer(player, char, humanoid)
+		if Library.Unloaded then
+			return true
+		end
+		if not char or not humanoid then
+			return true
+		end
+		local selfEsp = Library.Toggles.EspSelf and Library.Toggles.EspSelf.Value
+		if player == LocalPlayer and not selfEsp then
+			return true
+		end
+		if Library:IsWhitelisted(player) then
+			return true
+		end
+		if Library.Toggles.CheckDead and Library.Toggles.CheckDead.Value then
+			if humanoid.Health <= 0 or humanoid:GetState() == Enum.HumanoidStateType.Dead then
+				return true
+			end
+		end
+		if Library.Toggles.CheckForceField and Library.Toggles.CheckForceField.Value then
+			if GetCachedCharState(char, humanoid).forceField then
+				return true
+			end
+		end
+		if Library.Toggles.CheckTeam and Library.Toggles.CheckTeam.Value then
+			if player ~= LocalPlayer and LocalPlayer.Team and player.Team and player.Team == LocalPlayer.Team then
+				return true
+			end
+		end
+		if Library.Toggles.CheckInvisible and Library.Toggles.CheckInvisible.Value then
+			if GetCachedCharState(char, humanoid).invisible then
+				return true
+			end
+		end
+		return false
+	end
+
+	local function GetEquippedToolName(char)
+		if not char then
+			return nil
+		end
+		local tool = char:FindFirstChildOfClass("Tool")
+		return tool and tool.Name or nil
+	end
+
+	local function GetSkeletonPairs(char)
+		if char:FindFirstChild("UpperTorso") and char:FindFirstChild("LowerTorso") then
+			return {
+				{ "Head", "UpperTorso" },
+				{ "UpperTorso", "LowerTorso" },
+				{ "UpperTorso", "LeftUpperArm" },
+				{ "LeftUpperArm", "LeftLowerArm" },
+				{ "LeftLowerArm", "LeftHand" },
+				{ "UpperTorso", "RightUpperArm" },
+				{ "RightUpperArm", "RightLowerArm" },
+				{ "RightLowerArm", "RightHand" },
+				{ "LowerTorso", "LeftUpperLeg" },
+				{ "LeftUpperLeg", "LeftLowerLeg" },
+				{ "LeftLowerLeg", "LeftFoot" },
+				{ "LowerTorso", "RightUpperLeg" },
+				{ "RightUpperLeg", "RightLowerLeg" },
+				{ "RightLowerLeg", "RightFoot" },
+			}
+		end
+		return {
+			{ "Head", "Torso" },
+			{ "Torso", "Left Arm" },
+			{ "Torso", "Right Arm" },
+			{ "Torso", "Left Leg" },
+			{ "Torso", "Right Leg" },
+		}
+	end
+
+	local function AnyEspActive()
+		local keys = {
+			"EspBox", "EspHealthBar", "EspChams", "EspSkeleton",
+			"EspHeadDot", "EspTracers", "EspName", "EspDistance",
+			"EspTool", "EspOofArrow",
+		}
+		for _, k in ipairs(keys) do
+			if Library.Toggles[k] and Library.Toggles[k].Value then
+				return true
+			end
+		end
+		return false
+	end
+
+	local function FindTargetPlayer(cam, viewport)
+		if not (Library.Toggles.EspTarget and Library.Toggles.EspTarget.Value) then
+			return nil
+		end
+		if not AnyEspActive() then
+			return nil
+		end
+		local mouseLoc = UserInputService:GetMouseLocation()
+		local center = Vector2.new(viewport.X * 0.5, viewport.Y * 0.5)
+		local ref = (mouseLoc.X > 0 or mouseLoc.Y > 0) and mouseLoc or center
+
+		local bestPlr
+		local bestDist = math.huge
+		for _, plr in ipairs(Players:GetPlayers()) do
+			local char = plr.Character
+			local hum = char and char:FindFirstChildOfClass("Humanoid")
+			local root = char and (char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso"))
+			if root and hum and not ShouldSkipPlayer(plr, char, hum) then
+				local pos, onScreen = cam:WorldToViewportPoint(root.Position)
+				if onScreen and pos.Z > 0 then
+					local d = (Vector2.new(pos.X, pos.Y) - ref).Magnitude
+					if d < bestDist and d <= 220 then
+						bestDist = d
+						bestPlr = plr
+					end
+				end
+			end
+		end
+		return bestPlr
+	end
+
+	local function DrawCornerBox(entry, x, y, w, h, color, outline)
+		local lenX = math.max(4, math.floor(w * 0.25))
+		local lenY = math.max(4, math.floor(h * 0.22))
+		local segments = {
+			{ Vector2.new(x, y), Vector2.new(x + lenX, y) },
+			{ Vector2.new(x, y), Vector2.new(x, y + lenY) },
+			{ Vector2.new(x + w, y), Vector2.new(x + w - lenX, y) },
+			{ Vector2.new(x + w, y), Vector2.new(x + w, y + lenY) },
+			{ Vector2.new(x, y + h), Vector2.new(x + lenX, y + h) },
+			{ Vector2.new(x, y + h), Vector2.new(x, y + h - lenY) },
+			{ Vector2.new(x + w, y + h), Vector2.new(x + w - lenX, y + h) },
+			{ Vector2.new(x + w, y + h), Vector2.new(x + w, y + h - lenY) },
+		}
+		for i = 1, 8 do
+			local a, b = segments[i][1], segments[i][2]
+			local outLine = entry.CornerOutline[i]
+			local mainLine = entry.CornerMain[i]
+			if outLine then
+				outLine.Visible = outline
+				if outline then
+					outLine.From = a
+					outLine.To = b
+					outLine.Color = Color3.new(0, 0, 0)
+				end
+			end
+			if mainLine then
+				mainLine.Visible = true
+				mainLine.From = a
+				mainLine.To = b
+				mainLine.Color = color
+			end
+		end
+	end
+
+	local function HideCornerBox(entry)
+		for i = 1, 8 do
+			if entry.CornerOutline[i] then
+				entry.CornerOutline[i].Visible = false
+			end
+			if entry.CornerMain[i] then
+				entry.CornerMain[i].Visible = false
+			end
+		end
+	end
+
+	local function HideSkeleton(entry)
+		for i = 1, #entry.Skeleton do
+			if entry.Skeleton[i] then
+				entry.Skeleton[i].Visible = false
+			end
+		end
+	end
+
+	-- =========================================================================
+	-- SILENT & AUTOFIRE LOGIC (ANY BODY PART + RELIABLE WALLCHECK + MENU GUARD)
+	-- =========================================================================
+	local SilentCachedTarget = nil
+	local SilentLastScan = 0
+	local SilentScanInterval = 0.02
+	local SilentHooking = false
+	local LastAutoFireClock = 0
+	local AutoFireBusy = false
+
+	local FastWallParams = RaycastParams.new()
+	FastWallParams.FilterType = Enum.RaycastFilterType.Exclude
+	FastWallParams.IgnoreWater = true
+
+	local BodyPartCandidates = {
+		"Head",
+		"UpperTorso",
+		"Torso",
+		"HumanoidRootPart",
+		"LowerTorso",
+		"LeftUpperArm",
+		"Left Arm",
+		"RightUpperArm",
+		"Right Arm",
+		"LeftUpperLeg",
+		"Left Leg",
+		"RightUpperLeg",
+		"Right Leg",
+	}
+
+	local function IsToggleOn(name)
+		local t = Library.Toggles and Library.Toggles[name]
+		return t and t.Value == true
+	end
+
+	local function GetOpt(name, fallback)
+		local o = Library.Options and Library.Options[name]
+		if o and o.Value ~= nil then
+			return o.Value
+		end
+		return fallback
+	end
+
+	local function IsKeyPickerTriggered(pickerName)
+		local kp = Library.Options and Library.Options[pickerName]
+		if not kp or kp.Key == "None" then
+			return true
+		end
+		if kp.Mode == "Toggle" then
+			return kp.Toggled == true
+		end
+		local key = tostring(kp.Key)
+		if key == "MouseButton1" then
+			return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
+		elseif key == "MouseButton2" then
+			return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
+		elseif key == "MouseButton3" then
+			return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton3)
+		end
+		local ok, enumItem = pcall(function()
+			return Enum.KeyCode[key]
+		end)
+		return ok and enumItem and UserInputService:IsKeyDown(enumItem) or false
+	end
+
+	local function PassesCombatChecks(plr, char, hum)
+		if not plr or plr == LocalPlayer or not char or not hum then
+			return false
+		end
+		if Library:IsWhitelisted(plr) then
+			return false
+		end
+		if IsToggleOn("AimCheckDead") and (hum.Health <= 0 or hum:GetState() == Enum.HumanoidStateType.Dead) then
+			return false
+		end
+		if IsToggleOn("AimCheckTeam") and LocalPlayer.Team and plr.Team == LocalPlayer.Team then
+			return false
+		end
+
+		local needFF = IsToggleOn("AimCheckForceField")
+		local needInv = IsToggleOn("AimCheckInvisible")
+		local needVeh = IsToggleOn("AimCheckVehicle")
+
+		if needFF or needInv or needVeh then
+			local state = GetCachedCharState(char, hum)
+			if needFF and state.forceField then
+				return false
+			end
+			if needInv and state.invisible then
+				return false
+			end
+			if needVeh and state.inVehicle then
+				return false
+			end
+		end
+
+		return true
+	end
+
+	local function IsFastPartVisible(cam, char, part)
+		if not IsToggleOn("AimCheckWall") then
+			return true
+		end
+		local origin = cam.CFrame.Position
+		local delta = part.Position - origin
+		local dist = delta.Magnitude
+		if dist <= 0.1 then
+			return true
+		end
+		local dir = delta.Unit * dist
+
+		local excludes = { cam }
+		if LocalPlayer.Character then
+			table.insert(excludes, LocalPlayer.Character)
+		end
+		FastWallParams.FilterDescendantsInstances = excludes
+
+		local curOrigin = origin
+		local remaining = dir
+		for _ = 1, 6 do
+			local hit = workspace:Raycast(curOrigin, remaining, FastWallParams)
+			if not hit or not hit.Instance then
+				return true
+			end
+			local inst = hit.Instance
+			if inst == char or inst:IsDescendantOf(char) then
+				return true
+			end
+			if inst:IsA("BasePart") and (not inst.CanCollide or inst.Transparency >= 0.85 or inst.LocalTransparencyModifier >= 0.85) then
+				table.insert(excludes, inst)
+				FastWallParams.FilterDescendantsInstances = excludes
+				local stepVec = (hit.Position - curOrigin) + (remaining.Unit * 0.04)
+				curOrigin = curOrigin + stepVec
+				remaining = (origin + dir) - curOrigin
+				if remaining.Magnitude <= 0.1 then
+					return true
+				end
+			else
+				return false
+			end
+		end
+		return false
+	end
+
+	local function GetCharacterBodyParts(char)
+		local parts = {}
+		if not char then
+			return parts
+		end
+		for _, name in ipairs(BodyPartCandidates) do
+			local p = char:FindFirstChild(name)
+			if p and p:IsA("BasePart") then
+				table.insert(parts, p)
+			end
+		end
+		if #parts == 0 then
+			for _, obj in ipairs(char:GetChildren()) do
+				if obj:IsA("BasePart") then
+					table.insert(parts, obj)
+				end
+			end
+		end
+		return parts
+	end
+
+	local function ResolveSilentPart(char)
+		local mode = tostring(GetOpt("SilentTarget", "Head"))
+		if mode == "HumanoidRootPart" then
+			return char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Head")
+		elseif mode == "Auto" then
+			return char:FindFirstChild("Head") or char:FindFirstChild("HumanoidRootPart")
+		end
+		return char:FindFirstChild("Head") or char:FindFirstChild("HumanoidRootPart")
+	end
+
+	local function GetSilentTarget()
+		local now = os.clock()
+		if (now - SilentLastScan) < SilentScanInterval then
+			if SilentCachedTarget and SilentCachedTarget.Parent then
+				return SilentCachedTarget
+			end
+		end
+		SilentLastScan = now
+		SilentCachedTarget = nil
+
+		if not IsToggleOn("SilentEnabled") or not IsKeyPickerTriggered("SilentKey") then
+			return nil
+		end
+
+		local cam = workspace.CurrentCamera
+		if not cam then
+			return nil
+		end
+
+		local viewport = cam.ViewportSize
+		local center = Vector2.new(viewport.X * 0.5, viewport.Y * 0.5)
+		local mouseLoc = UserInputService:GetMouseLocation()
+		local refPos = (mouseLoc.X > 0 or mouseLoc.Y > 0) and mouseLoc or center
+		local maxFov = tonumber(GetOpt("SilentFovRadius", 140)) or 140
+
+		local bestPart = nil
+		local bestDist = maxFov
+
+		for _, plr in ipairs(Players:GetPlayers()) do
+			local char = plr.Character
+			local hum = char and char:FindFirstChildOfClass("Humanoid")
+			if not PassesCombatChecks(plr, char, hum) then
+				continue
+			end
+
+			local part = ResolveSilentPart(char)
+			if not part or not part:IsA("BasePart") then
+				continue
+			end
+
+			local sp, onScreen = cam:WorldToViewportPoint(part.Position)
+			if not onScreen or sp.Z <= 0 then
+				continue
+			end
+
+			local d = (Vector2.new(sp.X, sp.Y) - refPos).Magnitude
+			if d <= bestDist then
+				if IsFastPartVisible(cam, char, part) then
+					bestDist = d
+					bestPart = part
+				end
+			end
+		end
+
+		SilentCachedTarget = bestPart
+		return bestPart
+	end
+
+	local function GetSilentDirection(origin, length)
+		if SilentHooking then
+			return nil
+		end
+		SilentHooking = true
+		local ok, part = pcall(GetSilentTarget)
+		SilentHooking = false
+		if not ok or not part or not part.Parent then
+			return nil
+		end
+		local dir = part.Position - origin
+		if dir.Magnitude <= 0.0001 then
+			return nil
+		end
+		return dir.Unit * (length or 1000)
+	end
+
+	local function HasAutoFireTarget()
+		local cam = workspace.CurrentCamera
+		if not cam then
+			return false
+		end
+
+		local noFov = IsToggleOn("AutoFireNoFov")
+		local viewport = cam.ViewportSize
+		local center = Vector2.new(viewport.X * 0.5, viewport.Y * 0.5)
+		local mouseLoc = UserInputService:GetMouseLocation()
+		local refPos = (mouseLoc.X > 0 or mouseLoc.Y > 0) and mouseLoc or center
+		local fovRadius = tonumber(GetOpt("SilentFovRadius", 140)) or 140
+		local hasSilentFov = IsToggleOn("SilentEnabled") and IsToggleOn("SilentShowFov")
+		local aimRadius = hasSilentFov and fovRadius or math.max(36, fovRadius * 0.3)
+
+		for _, plr in ipairs(Players:GetPlayers()) do
+			local char = plr.Character
+			local hum = char and char:FindFirstChildOfClass("Humanoid")
+			if not PassesCombatChecks(plr, char, hum) then
+				continue
+			end
+
+			local bodyParts = GetCharacterBodyParts(char)
+			for _, part in ipairs(bodyParts) do
+				if noFov then
+					if IsFastPartVisible(cam, char, part) then
+						return true
+					end
+				else
+					local sp, onScreen = cam:WorldToViewportPoint(part.Position)
+					if onScreen and sp.Z > 0 then
+						local d = (Vector2.new(sp.X, sp.Y) - refPos).Magnitude
+						if d <= aimRadius and IsFastPartVisible(cam, char, part) then
+							return true
+						end
+					end
+				end
+			end
+		end
+
+		return false
+	end
+
+	local function SimulateClickOnce()
+		local m = UserInputService:GetMouseLocation()
+		local x = (m.X > 0) and m.X or 500
+		local y = (m.Y > 0) and m.Y or 500
+
+		if typeof(mouse1press) == "function" and typeof(mouse1release) == "function" then
+			pcall(mouse1press)
+			task.wait(0.015)
+			pcall(mouse1release)
+			return
+		end
+
+		if typeof(mouse1click) == "function" then
+			pcall(mouse1click)
+			return
+		end
+
+		pcall(function()
+			VirtualInputManager:SendMouseButtonEvent(x, y, 0, true, game, 1)
+			task.wait(0.015)
+			VirtualInputManager:SendMouseButtonEvent(x, y, 0, false, game, 1)
+		end)
+
+		local tool = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Tool")
+		if tool then
+			pcall(function()
+				tool:Activate()
+			end)
+		end
+	end
+
+	local function UpdateAutoFire()
+		if Library.Unloaded or Library.Visible or not IsToggleOn("AutoFireEnabled") or AutoFireBusy then
+			return
+		end
+		if not HasAutoFireTarget() then
+			return
+		end
+
+		local delayMs = tonumber(GetOpt("AutoFireDelay", 0)) or 0
+		local delaySec = math.max(0.02, delayMs / 1000)
+		local now = os.clock()
+		if (now - LastAutoFireClock) < delaySec then
+			return
+		end
+
+		LastAutoFireClock = now
+		AutoFireBusy = true
+		task.spawn(function()
+			pcall(SimulateClickOnce)
+			AutoFireBusy = false
+		end)
+	end
+
+	pcall(function()
+		local mt = getrawmetatable and getrawmetatable(game)
+		local oldNamecall = mt and rawget(mt, "__namecall")
+		if mt and oldNamecall and setreadonly and newcclosure and getnamecallmethod then
+			setreadonly(mt, false)
+			mt.__namecall = newcclosure(function(self, ...)
+				if Library.Unloaded or SilentHooking or not IsToggleOn("SilentEnabled") then
+					return oldNamecall(self, ...)
+				end
+
+				local method = getnamecallmethod()
+				if method == "Raycast" and self == workspace then
+					local origin, direction = ...
+					if typeof(origin) == "Vector3" and typeof(direction) == "Vector3" then
+						local newDir = GetSilentDirection(origin, direction.Magnitude)
+						if newDir then
+							local rest = select(3, ...)
+							return oldNamecall(self, origin, newDir, rest)
+						end
+					end
+				elseif (method == "FindPartOnRay" or method == "FindPartOnRayWithIgnoreList" or method == "FindPartOnRayWithWhitelist") and self == workspace then
+					local ray = ...
+					if typeof(ray) == "Ray" then
+						local newDir = GetSilentDirection(ray.Origin, ray.Direction.Magnitude)
+						if newDir then
+							local rest = select(2, ...)
+							return oldNamecall(self, Ray.new(ray.Origin, newDir), rest)
+						end
+					end
+				elseif (method == "ScreenPointToRay" or method == "ViewportPointToRay") and self == workspace.CurrentCamera then
+					local ray = oldNamecall(self, ...)
+					if typeof(ray) == "Ray" then
+						local newDir = GetSilentDirection(ray.Origin, 1000)
+						if newDir then
+							return Ray.new(ray.Origin, newDir)
+						end
+					end
+					return ray
+				end
+
+				return oldNamecall(self, ...)
+			end)
+			setreadonly(mt, true)
+		end
+	end)
+
+	local function StopAllEsp()
+		for plr, entry in pairs(VisualObjects) do
+			HideVisual(entry)
+			RemoveChamsForPlayer(plr)
+		end
+		RestoreAllChamsParts()
+		HideCrosshair()
+		UpdateFovDisplay(false, Vector2.zero, 0, 32, Color3.new(1, 1, 1), false)
+		UpdateSilentFovDisplay(false, Vector2.zero, 0, 32, Color3.new(1, 1, 1), false)
+		if KeybindListFrame then
+			pcall(function()
+				KeybindListFrame.Visible = false
+			end)
+		end
+	end
+
+	local function IsAimbotTriggered()
+		local kp = Library.Options.AimbotKey
+		if not kp or kp.Key == "None" then
+			return true
+		end
+		if kp.Mode == "Toggle" then
+			return kp.Toggled == true
+		end
+		local key = tostring(kp.Key)
+		if key == "MouseButton1" then
+			return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
+		elseif key == "MouseButton2" then
+			return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
+		elseif key == "MouseButton3" then
+			return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton3)
+		end
+		local ok, enumItem = pcall(function()
+			return Enum.KeyCode[key]
+		end)
+		return ok and enumItem and UserInputService:IsKeyDown(enumItem) or false
+	end
+
+	local function IsPartVisibleFromCamera(cam, char, part)
+		local origin = cam.CFrame.Position
+		local delta = part.Position - origin
+		local dist = delta.Magnitude
+		if dist <= 0.05 then
+			return true
+		end
+		local dir = delta.Unit * dist
+
+		local rayParams = RaycastParams.new()
+		rayParams.FilterType = Enum.RaycastFilterType.Exclude
+		rayParams.IgnoreWater = true
+		local excludes = {}
+		if LocalPlayer.Character then
+			table.insert(excludes, LocalPlayer.Character)
+		end
+		if char then
+			table.insert(excludes, char)
+		end
+		rayParams.FilterDescendantsInstances = excludes
+
+		local curOrigin = origin
+		local remaining = dir
+		for _ = 1, 6 do
+			local hit = workspace:Raycast(curOrigin, remaining, rayParams)
+			if not hit then
+				return true
+			end
+			local inst = hit.Instance
+			if inst and inst:IsA("BasePart") and (not inst.CanCollide or inst.Transparency >= 1) then
+				table.insert(excludes, inst)
+				rayParams.FilterDescendantsInstances = excludes
+				local advance = (hit.Position - curOrigin) + (remaining.Unit * 0.02)
+				remaining = (origin + dir) - (curOrigin + advance)
+				curOrigin = curOrigin + advance
+				if remaining.Magnitude <= 0.05 then
+					return true
+				end
+			else
+				return false
+			end
+		end
+		return false
+	end
+
+	local function ResolveAimbotPart(cam, char)
+		local targetMode = (Library.Options.AimbotTarget and Library.Options.AimbotTarget.Value) or "Head"
+		local checkWall = Library.Toggles.AimCheckWall and Library.Toggles.AimCheckWall.Value
+
+		if targetMode == "Auto" then
+			local candidates = {
+				char:FindFirstChild("Head"),
+				char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso") or char:FindFirstChild("HumanoidRootPart"),
+				char:FindFirstChild("LeftFoot") or char:FindFirstChild("Left Leg") or char:FindFirstChild("LeftLowerLeg"),
+				char:FindFirstChild("RightFoot") or char:FindFirstChild("Right Leg") or char:FindFirstChild("RightLowerLeg"),
+			}
+			for _, part in ipairs(candidates) do
+				if part and part:IsA("BasePart") then
+					if not checkWall or IsPartVisibleFromCamera(cam, char, part) then
+						return part
+					end
+				end
+			end
+			return nil
+		end
+
+		local part = char:FindFirstChild(targetMode) or char:FindFirstChild("Head") or char:FindFirstChild("HumanoidRootPart")
+		if part and part:IsA("BasePart") then
+			if checkWall and not IsPartVisibleFromCamera(cam, char, part) then
+				return nil
+			end
+			return part
+		end
+		return nil
+	end
+
+	local function GetBestAimbotTarget(cam, refPos, radius)
+		local bestPart
+		local bestDist = radius
+
+		for _, plr in ipairs(Players:GetPlayers()) do
+			if plr ~= LocalPlayer and not Library:IsWhitelisted(plr) then
+				local char = plr.Character
+				local hum = char and char:FindFirstChildOfClass("Humanoid")
+				if char and hum then
+					if Library.Toggles.AimCheckDead and Library.Toggles.AimCheckDead.Value and hum.Health <= 0 then
+						continue
+					end
+					if Library.Toggles.AimCheckTeam and Library.Toggles.AimCheckTeam.Value and LocalPlayer.Team and plr.Team == LocalPlayer.Team then
+						continue
+					end
+					if Library.Toggles.AimCheckForceField and Library.Toggles.AimCheckForceField.Value and GetCachedCharState(char, hum).forceField then
+						continue
+					end
+					if Library.Toggles.AimCheckInvisible and Library.Toggles.AimCheckInvisible.Value and GetCachedCharState(char, hum).invisible then
+						continue
+					end
+					if Library.Toggles.AimCheckVehicle and Library.Toggles.AimCheckVehicle.Value and GetCachedCharState(char, hum).inVehicle then
+						continue
+					end
+
+					local part = ResolveAimbotPart(cam, char)
+					if part then
+						local screenPos, onScreen = cam:WorldToViewportPoint(part.Position)
+						if onScreen and screenPos.Z > 0 then
+							local d = (Vector2.new(screenPos.X, screenPos.Y) - refPos).Magnitude
+							if d <= bestDist then
+								bestDist = d
+								bestPart = part
+							end
+						end
+					end
+				end
+			end
+		end
+		return bestPart
+	end
+
+	local function UpdateCrosshair(dt, originPos, outlineEnabled)
+		local enabled = Library.Toggles.CrosshairEnabled and Library.Toggles.CrosshairEnabled.Value
+		if not enabled then
+			HideCrosshair()
+			return
+		end
+
+		local mainColor = (Library.Options.CrosshairColor and Library.Options.CrosshairColor.Value) or Color3.fromRGB(255, 255, 255)
+		local width = (Library.Options.CrosshairWidth and Library.Options.CrosshairWidth.Value) or 2
+		local radius = (Library.Options.CrosshairRadius and Library.Options.CrosshairRadius.Value) or 8
+		local length = (Library.Options.CrosshairLength and Library.Options.CrosshairLength.Value) or 10
+		local dotEnabled = Library.Toggles.CrosshairDot and Library.Toggles.CrosshairDot.Value
+		local dotColor = (Library.Options.CrosshairDotColor and Library.Options.CrosshairDotColor.Value) or Color3.fromRGB(255, 255, 255)
+		local spinEnabled = Library.Toggles.CrosshairSpin and Library.Toggles.CrosshairSpin.Value
+		local spinSpeed = (Library.Options.CrosshairSpinSpeed and Library.Options.CrosshairSpinSpeed.Value) or 4
+
+		if spinEnabled then
+			CrosshairSpinAngle += spinSpeed * dt
+		else
+			CrosshairSpinAngle = 0
+		end
+
+		for i = 1, 4 do
+			local baseAngle = CrosshairSpinAngle + ((i - 1) * (math.pi * 0.5))
+			local dir = Vector2.new(math.cos(baseAngle), math.sin(baseAngle))
+			local pStart = originPos + (dir * radius)
+			local pEnd = originPos + (dir * (radius + length))
+
+			if CrosshairOutlines[i] then
+				CrosshairOutlines[i].Visible = outlineEnabled
+				if outlineEnabled then
+					CrosshairOutlines[i].Thickness = width + 2
+					CrosshairOutlines[i].From = pStart
+					CrosshairOutlines[i].To = pEnd
+					CrosshairOutlines[i].Color = Color3.new(0, 0, 0)
+				end
+			end
+			if CrosshairLines[i] then
+				CrosshairLines[i].Visible = true
+				CrosshairLines[i].Thickness = width
+				CrosshairLines[i].From = pStart
+				CrosshairLines[i].To = pEnd
+				CrosshairLines[i].Color = mainColor
+			end
+		end
+
+		if CrosshairDotOutline then
+			CrosshairDotOutline.Visible = dotEnabled and outlineEnabled
+			if dotEnabled and outlineEnabled then
+				CrosshairDotOutline.Position = originPos
+				CrosshairDotOutline.Radius = math.max(2.5, width * 0.8 + 1.5)
+				CrosshairDotOutline.Color = Color3.new(0, 0, 0)
+			end
+		end
+		if CrosshairDotMain then
+			CrosshairDotMain.Visible = dotEnabled == true
+			if dotEnabled then
+				CrosshairDotMain.Position = originPos
+				CrosshairDotMain.Radius = math.max(1.5, width * 0.7)
+				CrosshairDotMain.Color = dotColor
+			end
+		end
+
+		local wmPos = originPos + Vector2.new(-20, radius + length + 8)
+		if CrosshairTextGg then
+			CrosshairTextGg.Visible = true
+			CrosshairTextGg.Size = 18
+			CrosshairTextGg.Position = wmPos
+			CrosshairTextGg.Color = Color3.fromRGB(255, 255, 255)
+		end
+		if CrosshairTextEz then
+			CrosshairTextEz.Visible = true
+			CrosshairTextEz.Size = 18
+			CrosshairTextEz.Position = wmPos + Vector2.new(21, 0)
+			CrosshairTextEz.Color = mainColor
+		end
+	end
+
+	Library:Connect(Players.PlayerRemoving, function(plr)
+		if plr.Character then
+			CombatCheckCache[plr.Character] = nil
+		end
+		local entry = VisualObjects[plr]
+		if entry then
+			DestroyVisual(entry)
+			VisualObjects[plr] = nil
+		end
+		RemoveChamsForPlayer(plr)
+	end)
+
+	Library:Connect(RunService.RenderStepped, function(dt)
+		if Library.Unloaded then
+			return
+		end
+		RefreshKeybindPanel()
+
+		local cam = workspace.CurrentCamera
+		if not cam then
+			return
+		end
+
+		local viewport = cam.ViewportSize
+		local center = Vector2.new(viewport.X * 0.5, viewport.Y * 0.5)
+		local mouseLoc = UserInputService:GetMouseLocation()
+		local aimRef = (mouseLoc.X > 0 or mouseLoc.Y > 0) and mouseLoc or center
+		local crosshairOriginMode = (Library.Options.CrosshairOrigin and Library.Options.CrosshairOrigin.Value) or "Mouse"
+		local crosshairRef = (crosshairOriginMode == "Center") and center or ((mouseLoc.X > 0 or mouseLoc.Y > 0) and mouseLoc or center)
+		local fovRadius = (Library.Options.AimbotFovRadius and Library.Options.AimbotFovRadius.Value) or 140
+		local fovSegments = (Library.Options.AimbotFovSegments and Library.Options.AimbotFovSegments.Value) or 32
+		local outlineEnabled = Library.Toggles.EspOutline and Library.Toggles.EspOutline.Value or false
+
+		UpdateCrosshair(dt, crosshairRef, outlineEnabled)
+
+		local showFov = Library.Toggles.AimbotEnabled and Library.Toggles.AimbotEnabled.Value and Library.Toggles.AimbotShowFov and Library.Toggles.AimbotShowFov.Value
+		local fovColor = (Library.Options.AimbotFovColor and Library.Options.AimbotFovColor.Value) or Color3.new(1, 1, 1)
+		UpdateFovDisplay(showFov == true, aimRef, fovRadius, fovSegments, fovColor, outlineEnabled)
+
+		local showSilentFov = IsToggleOn("SilentEnabled") and IsToggleOn("SilentShowFov")
+		local silentFovRadius = tonumber(GetOpt("SilentFovRadius", 140)) or 140
+		local silentFovSegments = tonumber(GetOpt("SilentFovSegments", 32)) or 32
+		local silentFovColor = GetOpt("SilentFovColor", Color3.new(1, 1, 1))
+		UpdateSilentFovDisplay(showSilentFov == true, aimRef, silentFovRadius, silentFovSegments, silentFovColor, outlineEnabled)
+
+		pcall(UpdateAutoFire)
+
+		if Library.Toggles.AimbotEnabled and Library.Toggles.AimbotEnabled.Value and IsAimbotTriggered() then
+			local aimTarget = GetBestAimbotTarget(cam, aimRef, fovRadius)
+			if aimTarget then
+				local predPct = (Library.Options.AimbotPrediction and Library.Options.AimbotPrediction.Value) or 0
+				local predTime = (predPct / 100) * 0.25
+				local aimPos = aimTarget.Position + (aimTarget.AssemblyLinearVelocity * predTime)
+				local smooth = (Library.Options.AimbotSmooth and Library.Options.AimbotSmooth.Value) or 0
+				local mode = (Library.Options.AimbotMode and Library.Options.AimbotMode.Value) or "Camera"
+
+				if mode == "Mouse" then
+					local screenTarget, onScreen = cam:WorldToViewportPoint(aimPos)
+					if onScreen and screenTarget.Z > 0 then
+						local divisor = math.max(1, smooth)
+						local delta = (Vector2.new(screenTarget.X, screenTarget.Y) - mouseLoc) / divisor
+						if typeof(mousemoverel) == "function" then
+							pcall(mousemoverel, delta.X, delta.Y)
+						end
+					end
+				else
+					local goal = CFrame.new(cam.CFrame.Position, aimPos)
+					if smooth <= 0 then
+						cam.CFrame = goal
+					else
+						cam.CFrame = cam.CFrame:Lerp(goal, 1 / smooth)
+					end
+				end
+			end
+		end
+
+		if not AnyEspActive() then
+			for plr, entry in pairs(VisualObjects) do
+				HideVisual(entry)
+				RemoveChamsForPlayer(plr)
+			end
+			return
+		end
+
+		local targetPlayer = FindTargetPlayer(cam, viewport)
+		local teamColorEnabled = Library.Toggles.EspTeamColor and Library.Toggles.EspTeamColor.Value or false
+		local targetColor = (Library.Options.EspTargetColor and Library.Options.EspTargetColor.Value) or Color3.fromRGB(255, 0, 0)
+
+		for _, plr in ipairs(Players:GetPlayers()) do
+			local char = plr.Character
+			local hum = char and char:FindFirstChildOfClass("Humanoid")
+			local root = char and (char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso"))
+
+			if ShouldSkipPlayer(plr, char, hum) or not root then
+				local existing = VisualObjects[plr]
+				if existing then
+					HideVisual(existing)
+				end
+				RemoveChamsForPlayer(plr)
+			else
+				local entry = EnsurePlayerVisual(plr)
+				local d = entry.Drawings
+				local isTarget = (plr == targetPlayer)
+
+				local function ResolveColor(optName, fallback)
+					if isTarget then
+						return targetColor
+					end
+					if teamColorEnabled and plr.Team then
+						return plr.TeamColor.Color
+					end
+					local opt = Library.Options[optName]
+					return (opt and opt.Value) or fallback
+				end
+
+				if Library.Toggles.EspChams and Library.Toggles.EspChams.Value then
+					local chamsColor = ResolveColor("EspChamsColor", Color3.fromRGB(255, 255, 255))
+					local chamsType = (Library.Options.EspChamsType and Library.Options.EspChamsType.Value) or "Cleanest"
+					ApplyChamsForChar(plr, char, chamsColor, chamsType, outlineEnabled)
+				else
+					RemoveChamsForPlayer(plr)
+				end
+
+				local rootPos, onScreen = cam:WorldToViewportPoint(root.Position)
+				local distStuds = math.floor((cam.CFrame.Position - root.Position).Magnitude + 0.5)
+
+				if Library.Toggles.EspOofArrow and Library.Toggles.EspOofArrow.Value and (not onScreen or rootPos.Z <= 0) then
+					local oofColor = ResolveColor("EspOofArrowColor", Color3.fromRGB(255, 255, 255))
+					local rel = cam.CFrame:PointToObjectSpace(root.Position)
+					local angle = math.atan2(rel.Y, rel.X)
+					local radius = math.min(viewport.X, viewport.Y) * 0.34
+					local tip = center + Vector2.new(math.cos(angle) * radius, -math.sin(angle) * radius)
+					local back = tip - Vector2.new(math.cos(angle) * 16, -math.sin(angle) * 16)
+					local perp = Vector2.new(-math.sin(angle) * 8, -math.cos(angle) * 8)
+					local p1 = tip
+					local p2 = back + perp
+					local p3 = back - perp
+
+					if d.OofArrowOutline then
+						d.OofArrowOutline.Visible = outlineEnabled
+						if outlineEnabled then
+							d.OofArrowOutline.PointA = p1
+							d.OofArrowOutline.PointB = p2
+							d.OofArrowOutline.PointC = p3
+							d.OofArrowOutline.Color = Color3.new(0, 0, 0)
+						end
+					end
+					if d.OofArrow then
+						d.OofArrow.Visible = true
+						d.OofArrow.PointA = p1
+						d.OofArrow.PointB = p2
+						d.OofArrow.PointC = p3
+						d.OofArrow.Color = oofColor
+					end
+				else
+					if d.OofArrow then d.OofArrow.Visible = false end
+					if d.OofArrowOutline then d.OofArrowOutline.Visible = false end
+				end
+
+				if not onScreen or rootPos.Z <= 0 then
+					if d.BoxMain then d.BoxMain.Visible = false end
+					if d.BoxOutline then d.BoxOutline.Visible = false end
+					HideCornerBox(entry)
+					if d.HealthFill then d.HealthFill.Visible = false end
+					if d.HealthOutline then d.HealthOutline.Visible = false end
+					HideSkeleton(entry)
+					if d.HeadDot then d.HeadDot.Visible = false end
+					if d.HeadDotOutline then d.HeadDotOutline.Visible = false end
+					if d.TracerMain then d.TracerMain.Visible = false end
+					if d.TracerOutline then d.TracerOutline.Visible = false end
+					if d.NameText then d.NameText.Visible = false end
+					if d.DistanceText then d.DistanceText.Visible = false end
+					if d.ToolText then d.ToolText.Visible = false end
+				else
+					local head = char:FindFirstChild("Head")
+					local topWorld = head and (head.Position + Vector3.new(0, 0.85, 0)) or (root.Position + Vector3.new(0, 2.8, 0))
+					local botWorld = root.Position - Vector3.new(0, 3.1, 0)
+					local topScreen = cam:WorldToViewportPoint(topWorld)
+					local botScreen = cam:WorldToViewportPoint(botWorld)
+
+					local boxH = math.max(12, math.abs(botScreen.Y - topScreen.Y))
+					local boxW = math.max(8, boxH * 0.58)
+					local boxX = math.floor(rootPos.X - boxW * 0.5)
+					local boxY = math.floor(topScreen.Y)
+
+					if Library.Toggles.EspBox and Library.Toggles.EspBox.Value then
+						local boxColor = ResolveColor("EspBoxColor", Color3.new(1, 1, 1))
+						local boxType = (Library.Options.EspBoxType and Library.Options.EspBoxType.Value) or "2D"
+						if boxType == "Corner" then
+							if d.BoxMain then d.BoxMain.Visible = false end
+							if d.BoxOutline then d.BoxOutline.Visible = false end
+							DrawCornerBox(entry, boxX, boxY, boxW, boxH, boxColor, outlineEnabled)
+						else
+							HideCornerBox(entry)
+							if d.BoxOutline then
+								d.BoxOutline.Visible = outlineEnabled
+								if outlineEnabled then
+									d.BoxOutline.Position = Vector2.new(boxX, boxY)
+									d.BoxOutline.Size = Vector2.new(boxW, boxH)
+									d.BoxOutline.Color = Color3.new(0, 0, 0)
+								end
+							end
+							if d.BoxMain then
+								d.BoxMain.Visible = true
+								d.BoxMain.Position = Vector2.new(boxX, boxY)
+								d.BoxMain.Size = Vector2.new(boxW, boxH)
+								d.BoxMain.Color = boxColor
+							end
+						end
+					else
+						if d.BoxMain then d.BoxMain.Visible = false end
+						if d.BoxOutline then d.BoxOutline.Visible = false end
+						HideCornerBox(entry)
+					end
+
+					if Library.Toggles.EspHealthBar and Library.Toggles.EspHealthBar.Value then
+						local maxHp = math.max(1, hum.MaxHealth)
+						local ratio = math.clamp(hum.Health / maxHp, 0, 1)
+						local maxCol = (Library.Options.EspHealthMaxColor and Library.Options.EspHealthMaxColor.Value) or Color3.fromRGB(41, 255, 0)
+						local lowCol = (Library.Options.EspHealthLowColor and Library.Options.EspHealthLowColor.Value) or Color3.fromRGB(255, 0, 0)
+						local hpColor = isTarget and targetColor or lowCol:Lerp(maxCol, ratio)
+
+						local barW = 3
+						local barX = boxX - 6
+						local fillH = math.max(1, math.floor(boxH * ratio))
+						local fillY = boxY + (boxH - fillH)
+
+						if d.HealthOutline then
+							d.HealthOutline.Visible = true
+							d.HealthOutline.Position = Vector2.new(barX - 1, boxY - 1)
+							d.HealthOutline.Size = Vector2.new(barW + 2, boxH + 2)
+							d.HealthOutline.Color = Color3.new(0, 0, 0)
+						end
+						if d.HealthFill then
+							d.HealthFill.Visible = true
+							d.HealthFill.Position = Vector2.new(barX, fillY)
+							d.HealthFill.Size = Vector2.new(barW, fillH)
+							d.HealthFill.Color = hpColor
+						end
+					else
+						if d.HealthFill then d.HealthFill.Visible = false end
+						if d.HealthOutline then d.HealthOutline.Visible = false end
+					end
+
+					if Library.Toggles.EspSkeleton and Library.Toggles.EspSkeleton.Value then
+						local skelColor = ResolveColor("EspSkeletonColor", Color3.new(1, 1, 1))
+						local pairsList = GetSkeletonPairs(char)
+						for idx, line in ipairs(entry.Skeleton) do
+							local pair = pairsList[idx]
+							local pA = pair and char:FindFirstChild(pair[1])
+							local pB = pair and char:FindFirstChild(pair[2])
+							if pA and pB and pA:IsA("BasePart") and pB:IsA("BasePart") then
+								local sA, visA = cam:WorldToViewportPoint(pA.Position)
+								local sB, visB = cam:WorldToViewportPoint(pB.Position)
+								if visA and visB and sA.Z > 0 and sB.Z > 0 then
+									line.Visible = true
+									line.From = Vector2.new(sA.X, sA.Y)
+									line.To = Vector2.new(sB.X, sB.Y)
+									line.Color = skelColor
+								else
+									line.Visible = false
+								end
+							else
+								line.Visible = false
+							end
+						end
+					else
+						HideSkeleton(entry)
+					end
+
+					if Library.Toggles.EspHeadDot and Library.Toggles.EspHeadDot.Value and head and head:IsA("BasePart") then
+						local hScreen, hVis = cam:WorldToViewportPoint(head.Position)
+						if hVis and hScreen.Z > 0 then
+							local dotRadius = math.clamp(boxW * 0.14, 2.5, 7)
+							if d.HeadDotOutline then
+								d.HeadDotOutline.Visible = outlineEnabled
+								if outlineEnabled then
+									d.HeadDotOutline.Position = Vector2.new(hScreen.X, hScreen.Y)
+									d.HeadDotOutline.Radius = dotRadius + 1.5
+									d.HeadDotOutline.Color = Color3.new(0, 0, 0)
+								end
+							end
+							if d.HeadDot then
+								d.HeadDot.Visible = true
+								d.HeadDot.Position = Vector2.new(hScreen.X, hScreen.Y)
+								d.HeadDot.Radius = dotRadius
+								d.HeadDot.Color = ResolveColor("EspHeadDotColor", Color3.fromRGB(255, 255, 255))
+							end
+						else
+							if d.HeadDot then d.HeadDot.Visible = false end
+							if d.HeadDotOutline then d.HeadDotOutline.Visible = false end
+						end
+					else
+						if d.HeadDot then d.HeadDot.Visible = false end
+						if d.HeadDotOutline then d.HeadDotOutline.Visible = false end
+					end
+
+					if Library.Toggles.EspTracers and Library.Toggles.EspTracers.Value then
+						local tType = (Library.Options.EspTracersType and Library.Options.EspTracersType.Value) or "Mouse"
+						local origin
+						if tType == "Top" then
+							origin = Vector2.new(viewport.X * 0.5, 0)
+						elseif tType == "Middle" then
+							origin = Vector2.new(viewport.X * 0.5, viewport.Y * 0.5)
+						elseif tType == "Mouse" then
+							origin = mouseLoc
+						else
+							origin = Vector2.new(viewport.X * 0.5, viewport.Y)
+						end
+						local dest = Vector2.new(boxX + boxW * 0.5, boxY + boxH)
+						local tColor = ResolveColor("EspTracersColor", Color3.new(1, 1, 1))
+
+						if d.TracerOutline then
+							d.TracerOutline.Visible = outlineEnabled
+							if outlineEnabled then
+								d.TracerOutline.From = origin
+								d.TracerOutline.To = dest
+								d.TracerOutline.Color = Color3.new(0, 0, 0)
+							end
+						end
+						if d.TracerMain then
+							d.TracerMain.Visible = true
+							d.TracerMain.From = origin
+							d.TracerMain.To = dest
+							d.TracerMain.Color = tColor
+						end
+					else
+						if d.TracerMain then d.TracerMain.Visible = false end
+						if d.TracerOutline then d.TracerOutline.Visible = false end
+					end
+
+					local bottomOffsetY = boxY + boxH + 2
+
+					if d.NameText then
+						if Library.Toggles.EspName and Library.Toggles.EspName.Value then
+							d.NameText.Visible = true
+							d.NameText.Text = plr.DisplayName ~= "" and plr.DisplayName or plr.Name
+							d.NameText.Position = Vector2.new(boxX + boxW * 0.5, boxY - 16)
+							d.NameText.Color = ResolveColor("EspNameColor", Color3.new(1, 1, 1))
+						else
+							d.NameText.Visible = false
+						end
+					end
+
+					if d.DistanceText then
+						if Library.Toggles.EspDistance and Library.Toggles.EspDistance.Value then
+							d.DistanceText.Visible = true
+							d.DistanceText.Text = tostring(distStuds) .. "m"
+							d.DistanceText.Position = Vector2.new(boxX + boxW * 0.5, bottomOffsetY)
+							d.DistanceText.Color = ResolveColor("EspDistanceColor", Color3.fromRGB(255, 255, 255))
+							bottomOffsetY += 14
+						else
+							d.DistanceText.Visible = false
+						end
+					end
+
+					if d.ToolText then
+						local toolName = (Library.Toggles.EspTool and Library.Toggles.EspTool.Value) and GetEquippedToolName(char) or nil
+						if toolName then
+							d.ToolText.Visible = true
+							d.ToolText.Text = toolName
+							d.ToolText.Position = Vector2.new(boxX + boxW * 0.5, bottomOffsetY)
+							d.ToolText.Color = ResolveColor("EspToolColor", Color3.fromRGB(255, 255, 255))
+						else
+							d.ToolText.Visible = false
+						end
+					end
+				end
+			end
+		end
+	end)
+
+	Library:OnUnload(function()
+		StopDeadLockLoop()
+		StopAllEsp()
+		DestroyCrosshair()
+		DestroyFovSegmented()
+		DestroySilentFovSegmented()
+		for _, entry in pairs(VisualObjects) do
+			DestroyVisual(entry)
+		end
+		table.clear(VisualObjects)
+		table.clear(CombatCheckCache)
+		if AimbotFovCircle then
+			pcall(function()
+				AimbotFovCircle:Remove()
+			end)
+			AimbotFovCircle = nil
+		end
+		if AimbotFovOutline then
+			pcall(function()
+				AimbotFovOutline:Remove()
+			end)
+			AimbotFovOutline = nil
+		end
+		if SilentFovCircle then
+			pcall(function()
+				SilentFovCircle:Remove()
+			end)
+			SilentFovCircle = nil
+		end
+		if SilentFovOutline then
+			pcall(function()
+				SilentFovOutline:Remove()
+			end)
+			SilentFovOutline = nil
+		end
+		if KeybindListFrame then
+			pcall(function()
+				KeybindListFrame:Destroy()
+			end)
+			KeybindListFrame = nil
+		end
+
+		StopFling()
+		StopSpeed()
+		StopFly()
+		ManualNoclip = false
+		FlyAutoNoclip = false
+		FlingAutoNoclip = false
+		SyncNoclipState()
+		StopAntiFling()
+
+		if Library.Toggles.WorldAmbient and Library.Toggles.WorldAmbient.Value then
+			Lighting.Ambient = OrigAmbient
+			Lighting.OutdoorAmbient = OrigOutdoorAmbient
+		end
+		SetSnow(false)
+		if TimeConn then
+			TimeConn:Disconnect()
+			TimeConn = nil
+		end
+		if Library.Toggles.WorldTime and Library.Toggles.WorldTime.Value then
+			Lighting.ClockTime = OrigClockTime
+		end
+		if CustomSky then
+			CustomSky:Destroy()
+			CustomSky = nil
+		end
+		for _, sky in ipairs(SavedSkies) do
+			if sky then
+				sky.Parent = Lighting
+			end
+		end
+		if Library.Toggles.WorldLowGFX and Library.Toggles.WorldLowGFX.Value then
+			ToggleLowGFX(false)
+		end
+		if FovConn then
+			FovConn:Disconnect()
+			FovConn = nil
+		end
+		if Library.Toggles.CustomFOV and Library.Toggles.CustomFOV.Value and workspace.CurrentCamera then
+			workspace.CurrentCamera.FieldOfView = OrigFOV
+		end
+		local humanoid = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+		if humanoid and workspace.CurrentCamera then
+			workspace.CurrentCamera.CameraSubject = humanoid
+		end
+	end)
+
+	if Library.Mobile then
+		Library:CreateMobileButton()
+	end
+
+	Library:SetVisible(true)
+end
+
+SendLog()
+Library:CreateKeyWindow(Launch)
