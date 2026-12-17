@@ -15,6 +15,7 @@ local GroupService = game:GetService("GroupService")
 local TextChatService = game:GetService("TextChatService")
 
 local LocalPlayer = Players.LocalPlayer
+local IsMobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 
 local okLib, Library = pcall(function()
 	return loadstring(game:HttpGet(LibraryUrl))()
@@ -26,6 +27,10 @@ if not okLib or type(Library) ~= "table" then
 end
 
 Library.Key = "010"
+
+local DEFAULT_ACCENT = Color3.fromRGB(97, 59, 146)
+local SECONDARY_PURPLE = Color3.fromRGB(68, 53, 131)
+local RED_COLOR = Color3.fromRGB(255, 0, 0)
 
 local function GetHttpRequest()
 	if typeof(request) == "function" then
@@ -299,14 +304,40 @@ local SkyboxOrder = {
 
 local function Launch()
 	pcall(function()
+		if type(Library.ApplyTheme) == "function" and type(Library.ThemeOrder) == "table" then
+			for _, tName in ipairs(Library.ThemeOrder) do
+				if string.lower(tostring(tName)) == "default" then
+					Library:ApplyTheme(tName)
+					break
+				end
+			end
+		end
 		Library:SetThemeColor("BackgroundColor", Color3.fromRGB(20, 20, 20))
 		Library:SetThemeColor("MainColor", Color3.fromRGB(28, 28, 28))
-		Library:SetThemeColor("AccentColor", Color3.fromRGB(129, 74, 160))
+		Library:SetThemeColor("AccentColor", DEFAULT_ACCENT)
 		Library:SetThemeColor("OutlineColor", Color3.fromRGB(50, 50, 50))
+		Library:SetThemeColor("FontColor", Color3.fromRGB(255, 255, 255))
 	end)
 
 	Library:CreateWatermark()
 	local Window = Library:CreateWindow("Gg.Ez v3")
+
+	task.defer(function()
+		pcall(function()
+			local candidates = { Window, Window and Window.Frame, Window and Window.MainFrame, Library and Library.MainFrame }
+			for _, obj in ipairs(candidates) do
+				if obj and typeof(obj.Size) == "UDim2" then
+					local s = obj.Size
+					obj.Size = UDim2.new(
+						s.X.Scale,
+						s.X.Offset > 0 and math.floor(s.X.Offset * 1.12) or s.X.Offset,
+						s.Y.Scale,
+						s.Y.Offset > 0 and math.floor(s.Y.Offset * 1.56) or s.Y.Offset
+					)
+				end
+			end
+		end)
+	end)
 
 	local CombatTab = Window:AddTab("Combat")
 	local RageTab = Window:AddTab("Rage")
@@ -314,24 +345,38 @@ local function Launch()
 	local MiscTab = Window:AddTab("Misc")
 	local SettingsTab = Window:AddTab("Settings")
 
+	local NoclipOverlapParams = OverlapParams.new()
+	NoclipOverlapParams.FilterType = Enum.RaycastFilterType.Exclude
+	NoclipOverlapParams.MaxParts = 36
+
+	local AntiFlingOverlapParams = OverlapParams.new()
+	AntiFlingOverlapParams.FilterType = Enum.RaycastFilterType.Exclude
+	AntiFlingOverlapParams.MaxParts = 24
+
 	local RT = {
 		ManualNoclip = false,
 		FlyAutoNoclip = false,
 		FlingAutoNoclip = false,
 		OrbitAutoNoclip = false,
 		AutoCaptureAutoNoclip = false,
+		AntiSitEnabled = false,
+		AntiSitConn = nil,
 		NoclipConn = nil,
 		NoclipCache = {},
+		NoclipWallCache = {},
+		LastWallScan = 0,
 
 		KillAllConn = nil,
 		KillAllTpIndex = 1,
 		KillAllLastTpSwitch = 0,
+		KillAllLockedUserId = nil,
 		BringSavedCFrames = {},
 
 		AutoCaptureConn = nil,
 		AutoCaptureOriginCFrame = nil,
 		AutoCaptureIndex = 1,
 		AutoCaptureLastStep = 0,
+		AutoCaptureFloorOffset = 0.0,
 
 		OrbitConn = nil,
 		OrbitAngle = 0,
@@ -352,6 +397,7 @@ local function Launch()
 		CustomSky = nil,
 
 		LowGfxCache = {},
+		LowGfxConn = nil,
 		OrigGlobalShadows = Lighting.GlobalShadows,
 		OrigEnvDiffuse = Lighting.EnvironmentDiffuseScale,
 		OrigEnvSpec = Lighting.EnvironmentSpecularScale,
@@ -362,9 +408,8 @@ local function Launch()
 		OrigFOV = workspace.CurrentCamera and workspace.CurrentCamera.FieldOfView or 70,
 		FovConn = nil,
 
-		SlipperyCache = {},
-		SlipperyProps = PhysicalProperties.new(0.01, 0, 0, 0, 0),
 		ZeroFrictionProps = PhysicalProperties.new(0.7, 0, 0, 100, 100),
+		FrictionCache = {},
 		SpeedConn = nil,
 		SpeedSteppedConn = nil,
 
@@ -372,6 +417,7 @@ local function Launch()
 
 		AntiFlingConn = nil,
 		AntiFlingCollideCache = {},
+		LastAntiFlingScan = 0,
 
 		AntiPveyeTriggered = false,
 		NotifiedAdmins = {},
@@ -401,6 +447,7 @@ local function Launch()
 		ChamsHighlights = {},
 		ChamsAppliedState = {},
 		CombatCheckCache = {},
+		LastVisualSweep = 0,
 
 		FovSegOutlines = {},
 		FovSegMains = {},
@@ -412,7 +459,7 @@ local function Launch()
 
 		SilentCachedTarget = nil,
 		SilentLastScan = 0,
-		SilentScanInterval = 0.025,
+		SilentScanInterval = 0.035,
 		SilentHooking = false,
 		LastAutoFireClock = 0,
 		AutoFireBusy = false,
@@ -447,12 +494,52 @@ local function Launch()
 	end
 
 	-- =========================================================================
+	-- KEYBIND HELPER (SIN XBUTTON1 / XBUTTON2)
+	-- =========================================================================
+	local function IsKeyStringPressed(keyStr)
+		if not keyStr or keyStr == "None" then
+			return false
+		end
+		local k = tostring(keyStr)
+		local lower = string.lower(k)
+
+		if lower == "mousebutton1" or lower == "mb1" then
+			return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
+		elseif lower == "mousebutton2" or lower == "mb2" then
+			return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
+		elseif lower == "mousebutton3" or lower == "mb3" then
+			return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton3)
+		end
+
+		local ok, enumItem = pcall(function()
+			return Enum.KeyCode[k]
+		end)
+		return ok and enumItem and UserInputService:IsKeyDown(enumItem) or false
+	end
+
+	local function IsPickerActive(pickerName)
+		if IsMobile then
+			return true
+		end
+		local kp = Library.Options and Library.Options[pickerName]
+		if not kp or kp.Key == "None" then
+			return true
+		end
+		if kp.Mode == "Toggle" then
+			return kp.Toggled == true
+		end
+		return IsKeyStringPressed(kp.Key)
+	end
+
+	-- =========================================================================
 	-- COMBAT TAB
 	-- =========================================================================
 	local AimbotBox = CombatTab:AddLeftGroupbox("Aimbot")
+	local AimFovBox = CombatTab:AddLeftGroupbox("Aim FOV")
 	local CombatChecksBox = CombatTab:AddLeftGroupbox("Checks")
 	local CombatMiscBox = CombatTab:AddLeftGroupbox("Misc")
 	local SilentBox = CombatTab:AddRightGroupbox("Silent")
+	local SilentFovBox = CombatTab:AddRightGroupbox("Silent FOV")
 	local AutoFireBox = CombatTab:AddRightGroupbox("AutoFire")
 
 	AimbotBox:AddToggle("AimbotEnabled", {
@@ -461,12 +548,6 @@ local function Launch()
 	}):AddKeyPicker("AimbotKey", {
 		Default = "None",
 		Mode = "Hold",
-	})
-
-	AimbotBox:AddDropdown("AimbotMode", {
-		Text = "Mode",
-		Values = { "Camera", "Mouse" },
-		Default = "Camera",
 	})
 
 	AimbotBox:AddDropdown("AimbotTarget", {
@@ -492,32 +573,38 @@ local function Launch()
 		Suffix = "%",
 	})
 
-	AimbotBox:AddToggle("AimbotShowFov", {
-		Text = "Show FOV",
+	AimFovBox:AddToggle("AimbotShowFov", {
+		Text = "Enabled",
 		Default = false,
 	}):AddColorPicker("AimbotFovColor", {
-		Default = Color3.fromRGB(255, 255, 255),
-		Title = "FOV Color",
+		Default = DEFAULT_ACCENT,
+		Title = "Aim FOV Color",
 	})
 
-	AimbotBox:AddToggle("AimbotFillFov", {
+	AimFovBox:AddToggle("AimbotFillFov", {
 		Text = "Filled",
 		Default = false,
 	}):AddColorPicker("AimbotFillColor", {
-		Default = Color3.fromRGB(129, 74, 160),
-		Title = "FOV Fill Color",
+		Default = SECONDARY_PURPLE,
+		Title = "Aim FOV Fill Color",
 	})
 
-	AimbotBox:AddSlider("AimbotFovRadius", {
-		Text = "FOV Radius",
+	AimFovBox:AddDropdown("AimbotFovOrigin", {
+		Text = "Mode",
+		Values = { "Camera", "Mouse" },
+		Default = "Camera",
+	})
+
+	AimFovBox:AddSlider("AimbotFovRadius", {
+		Text = "Size",
 		Default = 140,
 		Min = 20,
 		Max = 1200,
 		Rounding = 0,
 	})
 
-	AimbotBox:AddSlider("AimbotFovSegments", {
-		Text = "FOV Segments",
+	AimFovBox:AddSlider("AimbotFovSegments", {
+		Text = "Segments",
 		Default = 32,
 		Min = 4,
 		Max = 32,
@@ -526,7 +613,7 @@ local function Launch()
 
 	CombatChecksBox:AddToggle("AimCheckDead", {
 		Text = "Dead",
-		Default = true,
+		Default = false,
 	})
 
 	CombatChecksBox:AddToggle("AimCheckTeam", {
@@ -558,7 +645,7 @@ local function Launch()
 		Text = "Snapline (Aimbot)",
 		Default = false,
 	}):AddColorPicker("SnaplineAimbotColor", {
-		Default = Color3.fromRGB(255, 255, 255),
+		Default = DEFAULT_ACCENT,
 		Title = "Snapline (Aimbot) Color",
 	})
 
@@ -566,7 +653,7 @@ local function Launch()
 		Text = "Snapline (Silent)",
 		Default = false,
 	}):AddColorPicker("SnaplineSilentColor", {
-		Default = Color3.fromRGB(129, 74, 160),
+		Default = DEFAULT_ACCENT,
 		Title = "Snapline (Silent) Color",
 	})
 
@@ -583,6 +670,22 @@ local function Launch()
 		Default = false,
 	})
 
+	SilentBox:AddToggle("SilentBulletTeleport", {
+		Text = "BulletTeleport",
+		Default = false,
+	})
+
+	SilentBox:AddDropdown("SilentMethod", {
+		Text = "Method",
+		Values = {
+			"Raycast",
+			"ViewPointToRay",
+			"ScreenPointToRay",
+			"FindPartOnRay",
+		},
+		Default = "Raycast",
+	})
+
 	SilentBox:AddSlider("SilentHitChance", {
 		Text = "Hit Chance",
 		Default = 100,
@@ -592,44 +695,44 @@ local function Launch()
 		Suffix = "%",
 	})
 
-	SilentBox:AddDropdown("SilentFovOrigin", {
-		Text = "FOV Mode",
-		Values = { "Camera", "Mouse" },
-		Default = "Camera",
-	})
-
 	SilentBox:AddDropdown("SilentTarget", {
 		Text = "Target",
 		Values = { "Head", "HumanoidRootPart", "Auto" },
 		Default = "Head",
 	})
 
-	SilentBox:AddToggle("SilentShowFov", {
-		Text = "Show FOV",
+	SilentFovBox:AddToggle("SilentShowFov", {
+		Text = "Enabled",
 		Default = false,
 	}):AddColorPicker("SilentFovColor", {
-		Default = Color3.fromRGB(255, 255, 255),
+		Default = DEFAULT_ACCENT,
 		Title = "Silent FOV Color",
 	})
 
-	SilentBox:AddToggle("SilentFillFov", {
+	SilentFovBox:AddToggle("SilentFillFov", {
 		Text = "Filled",
 		Default = false,
 	}):AddColorPicker("SilentFillColor", {
-		Default = Color3.fromRGB(129, 74, 160),
+		Default = SECONDARY_PURPLE,
 		Title = "Silent FOV Fill Color",
 	})
 
-	SilentBox:AddSlider("SilentFovRadius", {
-		Text = "FOV Radius",
+	SilentFovBox:AddDropdown("SilentFovOrigin", {
+		Text = "Mode",
+		Values = { "Camera", "Mouse" },
+		Default = "Camera",
+	})
+
+	SilentFovBox:AddSlider("SilentFovRadius", {
+		Text = "Size",
 		Default = 140,
 		Min = 20,
 		Max = 1200,
 		Rounding = 0,
 	})
 
-	SilentBox:AddSlider("SilentFovSegments", {
-		Text = "FOV Segments",
+	SilentFovBox:AddSlider("SilentFovSegments", {
+		Text = "Segments",
 		Default = 32,
 		Min = 4,
 		Max = 32,
@@ -661,7 +764,7 @@ local function Launch()
 	})
 
 	-- =========================================================================
-	-- RAGE TAB -> Left: Kill All, Auto Capture | Right: Orbit
+	-- RAGE TAB
 	-- =========================================================================
 	local KillAllBox = RageTab:AddLeftGroupbox("Kill All")
 	local AutoCaptureBox = RageTab:AddLeftGroupbox("Auto Capture")
@@ -672,7 +775,7 @@ local function Launch()
 		if not char then
 			return list
 		end
-		for _, obj in ipairs(char:GetDescendants()) do
+		for _, obj in ipairs(char:GetChildren()) do
 			if obj:IsA("BasePart") then
 				table.insert(list, obj)
 			end
@@ -684,19 +787,33 @@ local function Launch()
 		if humanoid and humanoid.SeatPart and humanoid.SeatPart:IsA("BasePart") then
 			return humanoid.SeatPart
 		end
-		if char then
-			for _, obj in ipairs(char:GetDescendants()) do
-				if obj:IsA("Weld") or obj:IsA("ManualWeld") then
-					if obj.Part0 and (obj.Part0:IsA("Seat") or obj.Part0:IsA("VehicleSeat")) then
-						return obj.Part0
-					end
-					if obj.Part1 and (obj.Part1:IsA("Seat") or obj.Part1:IsA("VehicleSeat")) then
-						return obj.Part1
-					end
-				end
-			end
-		end
 		return nil
+	end
+
+	local function IsWallLikeObstacle(part)
+		if not part or not part:IsA("BasePart") or not part.CanCollide then
+			return false
+		end
+		local lower = string.lower(part.Name)
+		if string.find(lower, "door", 1, true)
+			or string.find(lower, "gate", 1, true)
+			or string.find(lower, "barrier", 1, true)
+			or string.find(lower, "wall", 1, true)
+			or string.find(lower, "fence", 1, true)
+			or string.find(lower, "window", 1, true)
+			or string.find(lower, "glass", 1, true)
+			or string.find(lower, "forcefield", 1, true)
+			or string.find(lower, "laser", 1, true)
+			or string.find(lower, "block", 1, true)
+			or string.find(lower, "clip", 1, true)
+			or string.find(lower, "invisible", 1, true)
+		then
+			return true
+		end
+		if part.Transparency >= 0.75 and part.Size.Y >= 2 then
+			return true
+		end
+		return false
 	end
 
 	local function RestoreNoclipParts()
@@ -708,6 +825,16 @@ local function Launch()
 			end
 		end
 		table.clear(RT.NoclipCache)
+
+		for part, prevState in pairs(RT.NoclipWallCache) do
+			if part and part.Parent then
+				pcall(function()
+					part.CanCollide = prevState.CanCollide
+					part.CanTouch = prevState.CanTouch
+				end)
+			end
+		end
+		table.clear(RT.NoclipWallCache)
 	end
 
 	local function IsAnyNoclipEnabled()
@@ -719,12 +846,40 @@ local function Launch()
 		if not char then
 			return
 		end
-		for _, part in ipairs(GetCharacterParts(char)) do
-			if RT.NoclipCache[part] == nil then
-				RT.NoclipCache[part] = part.CanCollide
+
+		for _, obj in ipairs(char:GetChildren()) do
+			if obj:IsA("BasePart") then
+				if RT.NoclipCache[obj] == nil then
+					RT.NoclipCache[obj] = obj.CanCollide
+				end
+				if obj.CanCollide then
+					obj.CanCollide = false
+				end
 			end
-			if part.CanCollide then
-				part.CanCollide = false
+		end
+
+		local root = char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso")
+		local now = os.clock()
+		if root and (now - RT.LastWallScan) >= 0.35 then
+			RT.LastWallScan = now
+			NoclipOverlapParams.FilterDescendantsInstances = { char }
+			local ok, nearby = pcall(function()
+				return workspace:GetPartBoundsInRadius(root.Position, 7, NoclipOverlapParams)
+			end)
+			if ok and type(nearby) == "table" then
+				for i = 1, math.min(#nearby, 24) do
+					local part = nearby[i]
+					if part and part:IsA("BasePart") and part.CanCollide and IsWallLikeObstacle(part) then
+						if RT.NoclipWallCache[part] == nil then
+							RT.NoclipWallCache[part] = {
+								CanCollide = part.CanCollide,
+								CanTouch = part.CanTouch,
+							}
+						end
+						part.CanCollide = false
+						part.CanTouch = false
+					end
+				end
 			end
 		end
 	end
@@ -757,28 +912,45 @@ local function Launch()
 				humanoid:ChangeState(Enum.HumanoidStateType.Running)
 			end
 		end)
-		if char then
-			for _, obj in ipairs(char:GetDescendants()) do
-				if obj:IsA("Weld") or obj:IsA("WeldConstraint") or obj:IsA("ManualWeld") then
-					local p0 = obj.Part0
-					local p1 = obj.Part1
-					if (p0 and (p0:IsA("Seat") or p0:IsA("VehicleSeat"))) or (p1 and (p1:IsA("Seat") or p1:IsA("VehicleSeat"))) then
-						pcall(function()
-							obj:Destroy()
-						end)
-					end
-				end
-			end
-		end
 	end
 
 	local function RestoreSitState(humanoid)
-		if not humanoid then
+		if not humanoid or RT.AntiSitEnabled then
 			return
 		end
 		pcall(function()
 			humanoid:SetStateEnabled(Enum.HumanoidStateType.Seated, true)
 		end)
+	end
+
+	local function SyncAntiSitState()
+		if RT.AntiSitEnabled then
+			local char = LocalPlayer.Character
+			local hum = char and char:FindFirstChildOfClass("Humanoid")
+			ForceAntiSit(char, hum)
+			if not RT.AntiSitConn then
+				RT.AntiSitConn = RunService.Heartbeat:Connect(function()
+					if not RT.AntiSitEnabled or Library.Unloaded then
+						return
+					end
+					local c = LocalPlayer.Character
+					local h = c and c:FindFirstChildOfClass("Humanoid")
+					if h and (h.Sit or h.SeatPart ~= nil or h:GetState() == Enum.HumanoidStateType.Seated) then
+						ForceAntiSit(c, h)
+					end
+				end)
+			end
+		else
+			if RT.AntiSitConn then
+				RT.AntiSitConn:Disconnect()
+				RT.AntiSitConn = nil
+			end
+			local char = LocalPlayer.Character
+			local hum = char and char:FindFirstChildOfClass("Humanoid")
+			if hum and not RT.OrbitAutoNoclip then
+				RestoreSitState(hum)
+			end
+		end
 	end
 
 	local function RestoreBroughtPlayers()
@@ -788,16 +960,48 @@ local function Launch()
 				local tRoot = tChar and (tChar:FindFirstChild("HumanoidRootPart") or tChar:FindFirstChild("Torso") or tChar:FindFirstChild("UpperTorso"))
 				if tRoot then
 					pcall(function()
-						for _, part in ipairs(GetCharacterParts(tChar)) do
-							part.AssemblyLinearVelocity = Vector3.zero
-							part.AssemblyAngularVelocity = Vector3.zero
-						end
+						tRoot.AssemblyLinearVelocity = Vector3.zero
+						tRoot.AssemblyAngularVelocity = Vector3.zero
 						tRoot.CFrame = savedCf
 					end)
 				end
 			end
 			RT.BringSavedCFrames[plr] = nil
 		end
+	end
+
+	local function GetCachedCharState(char, hum)
+		local now = os.clock()
+		local c = RT.CombatCheckCache[char]
+		if c and (now - c.t) < 0.75 then
+			c.inVehicle = (hum and (hum.SeatPart ~= nil or hum.Sit)) or false
+			return c
+		end
+
+		local parts = 0
+		local invisibleParts = 0
+		local hasFF = false
+		local inVehicle = (hum and (hum.SeatPart ~= nil or hum.Sit)) or false
+
+		for _, obj in ipairs(char:GetChildren()) do
+			if obj:IsA("ForceField") then
+				hasFF = true
+			elseif obj:IsA("BasePart") and obj.Name ~= "HumanoidRootPart" then
+				parts += 1
+				if obj.Transparency >= 0.92 then
+					invisibleParts += 1
+				end
+			end
+		end
+
+		local state = {
+			t = now,
+			invisible = (parts > 0 and invisibleParts == parts),
+			forceField = hasFF,
+			inVehicle = inVehicle,
+		}
+		RT.CombatCheckCache[char] = state
+		return state
 	end
 
 	local function IsRageTargetValid(plr, char, hum)
@@ -817,15 +1021,14 @@ local function Launch()
 				return false
 			end
 		end
-		if Library.Toggles.RageKillForceFieldCheck and Library.Toggles.RageKillForceFieldCheck.Value then
-			for _, obj in ipairs(char:GetChildren()) do
-				if obj:IsA("ForceField") then
-					return false
-				end
+		local needFF = Library.Toggles.RageKillForceFieldCheck and Library.Toggles.RageKillForceFieldCheck.Value
+		local needVeh = Library.Toggles.RageKillVehicleCheck and Library.Toggles.RageKillVehicleCheck.Value
+		if needFF or needVeh then
+			local state = GetCachedCharState(char, hum)
+			if needFF and state.forceField then
+				return false
 			end
-		end
-		if Library.Toggles.RageKillVehicleCheck and Library.Toggles.RageKillVehicleCheck.Value then
-			if hum.SeatPart ~= nil or hum.Sit then
+			if needVeh and state.inVehicle then
 				return false
 			end
 		end
@@ -855,6 +1058,7 @@ local function Launch()
 
 	local function StepKillAll()
 		if Library.Unloaded or not (Library.Toggles.RageKillAllEnabled and Library.Toggles.RageKillAllEnabled.Value) then
+			RT.KillAllLockedUserId = nil
 			return
 		end
 
@@ -871,10 +1075,12 @@ local function Launch()
 
 		local targets = GetValidKillAllTargets()
 		if #targets == 0 then
+			RT.KillAllLockedUserId = nil
 			return
 		end
 
 		if method == "Bring" then
+			RT.KillAllLockedUserId = nil
 			local dist = (Library.Options.RageBringDistance and Library.Options.RageBringDistance.Value) or 12
 			local safeDist = math.max(5, dist)
 			local myPos = myRoot.Position
@@ -894,42 +1100,38 @@ local function Launch()
 				local tPlr = entry.Player
 				local tChar = entry.Character
 				local tRoot = tChar and (tChar:FindFirstChild("HumanoidRootPart") or tChar:FindFirstChild("Torso") or tChar:FindFirstChild("UpperTorso"))
-				local tHum = entry.Humanoid
 				if tRoot then
 					if RT.BringSavedCFrames[tPlr] == nil then
 						RT.BringSavedCFrames[tPlr] = tRoot.CFrame
 					end
-
 					pcall(function()
-						if tHum then
-							tHum.Sit = false
-							tHum.PlatformStand = false
-						end
-						for _, part in ipairs(GetCharacterParts(tChar)) do
-							part.AssemblyLinearVelocity = Vector3.zero
-							part.AssemblyAngularVelocity = Vector3.zero
-							part.CanCollide = false
-						end
+						tRoot.AssemblyLinearVelocity = Vector3.zero
+						tRoot.AssemblyAngularVelocity = Vector3.zero
 						tRoot.CFrame = CFrame.lookAt(pilePos, lookAtPoint)
 					end)
 				end
 			end
 		elseif method == "Teleport" then
-			local now = os.clock()
-			if RT.KillAllTpIndex > #targets then
-				RT.KillAllTpIndex = 1
-			end
-			if (now - RT.KillAllLastTpSwitch) > 0.65 and #targets > 1 then
-				RT.KillAllLastTpSwitch = now
-				RT.KillAllTpIndex = (RT.KillAllTpIndex % #targets) + 1
+			local lockedEntry = nil
+			if RT.KillAllLockedUserId then
+				for _, entry in ipairs(targets) do
+					if entry.Player and entry.Player.UserId == RT.KillAllLockedUserId then
+						lockedEntry = entry
+						break
+					end
+				end
 			end
 
-			local current = targets[RT.KillAllTpIndex] or targets[1]
-			local tChar = current and current.Character
+			if not lockedEntry then
+				lockedEntry = targets[1]
+				RT.KillAllLockedUserId = lockedEntry and lockedEntry.Player and lockedEntry.Player.UserId or nil
+			end
+
+			local tChar = lockedEntry and lockedEntry.Character
 			local tRoot = tChar and (tChar:FindFirstChild("HumanoidRootPart") or tChar:FindFirstChild("Torso") or tChar:FindFirstChild("UpperTorso"))
 			local tHead = tChar and tChar:FindFirstChild("Head")
 			if tRoot then
-				local behindOffset = 4.5
+				local behindOffset = 4.2
 				local lookVec = tRoot.CFrame.LookVector
 				local flatLook = Vector3.new(lookVec.X, 0, lookVec.Z)
 				if flatLook.Magnitude < 0.01 then
@@ -937,15 +1139,17 @@ local function Launch()
 				else
 					flatLook = flatLook.Unit
 				end
-				local followPos = tRoot.Position - (flatLook * behindOffset) + Vector3.new(0, 0.5, 0)
+				local followPos = tRoot.Position - (flatLook * behindOffset) + Vector3.new(0, 0.6, 0)
 				local headPos = (tHead and tHead:IsA("BasePart")) and tHead.Position or (tRoot.Position + Vector3.new(0, 1.8, 0))
 
 				pcall(function()
-					for _, part in ipairs(GetCharacterParts(myChar)) do
-						part.AssemblyLinearVelocity = Vector3.zero
-						part.AssemblyAngularVelocity = Vector3.zero
-					end
+					myRoot.AssemblyLinearVelocity = Vector3.zero
+					myRoot.AssemblyAngularVelocity = Vector3.zero
 					myRoot.CFrame = CFrame.lookAt(followPos, headPos)
+					local cam = workspace.CurrentCamera
+					if cam then
+						cam.CFrame = CFrame.lookAt(cam.CFrame.Position, headPos)
+					end
 				end)
 			end
 		end
@@ -956,8 +1160,7 @@ local function Launch()
 			RT.KillAllConn:Disconnect()
 			RT.KillAllConn = nil
 		end
-		RT.KillAllTpIndex = 1
-		RT.KillAllLastTpSwitch = os.clock()
+		RT.KillAllLockedUserId = nil
 		RT.KillAllConn = RunService.Heartbeat:Connect(StepKillAll)
 	end
 
@@ -966,6 +1169,7 @@ local function Launch()
 			RT.KillAllConn:Disconnect()
 			RT.KillAllConn = nil
 		end
+		RT.KillAllLockedUserId = nil
 		RestoreBroughtPlayers()
 	end
 
@@ -986,6 +1190,7 @@ local function Launch()
 		Values = { "Bring", "Teleport" },
 		Default = "Bring",
 		Callback = function(value)
+			RT.KillAllLockedUserId = nil
 			if value ~= "Bring" then
 				RestoreBroughtPlayers()
 			end
@@ -1003,12 +1208,12 @@ local function Launch()
 
 	KillAllBox:AddToggle("RageKillDeadCheck", {
 		Text = "Dead Check",
-		Default = true,
+		Default = false,
 	})
 
 	KillAllBox:AddToggle("RageKillVehicleCheck", {
 		Text = "Vehicle Check",
-		Default = true,
+		Default = false,
 	})
 
 	KillAllBox:AddToggle("RageKillForceFieldCheck", {
@@ -1042,22 +1247,23 @@ local function Launch()
 			return
 		end
 
+		if RT.AutoCaptureIndex > #points then
+			RT.AutoCaptureIndex = 1
+		end
+		local pt = points[RT.AutoCaptureIndex]
+		if pt then
+			local hip = (myHum.HipHeight and myHum.HipHeight > 0) and myHum.HipHeight or 2
+			local floorPos = pt + Vector3.new(0, hip + RT.AutoCaptureFloorOffset, 0)
+			pcall(function()
+				myRoot.AssemblyLinearVelocity = Vector3.zero
+				myRoot.AssemblyAngularVelocity = Vector3.zero
+				myRoot.CFrame = CFrame.new(floorPos)
+			end)
+		end
+
 		local now = os.clock()
-		if (now - RT.AutoCaptureLastStep) >= 0.08 then
+		if (now - RT.AutoCaptureLastStep) >= 1.0 then
 			RT.AutoCaptureLastStep = now
-			if RT.AutoCaptureIndex > #points then
-				RT.AutoCaptureIndex = 1
-			end
-			local pt = points[RT.AutoCaptureIndex]
-			if pt then
-				pcall(function()
-					for _, part in ipairs(GetCharacterParts(myChar)) do
-						part.AssemblyLinearVelocity = Vector3.zero
-						part.AssemblyAngularVelocity = Vector3.zero
-					end
-					myRoot.CFrame = CFrame.new(pt + Vector3.new(0, 2, 0))
-				end)
-			end
 			RT.AutoCaptureIndex += 1
 			if RT.AutoCaptureIndex > #points then
 				RT.AutoCaptureIndex = 1
@@ -1071,7 +1277,7 @@ local function Launch()
 			RT.AutoCaptureConn = nil
 		end
 		RT.AutoCaptureIndex = 1
-		RT.AutoCaptureLastStep = 0
+		RT.AutoCaptureLastStep = os.clock()
 		RT.AutoCaptureAutoNoclip = true
 		SyncNoclipState()
 
@@ -1098,10 +1304,8 @@ local function Launch()
 		local myRoot = myChar and (myChar:FindFirstChild("HumanoidRootPart") or myChar:FindFirstChild("Torso") or myChar:FindFirstChild("UpperTorso"))
 		if originCf and myRoot then
 			pcall(function()
-				for _, part in ipairs(GetCharacterParts(myChar)) do
-					part.AssemblyLinearVelocity = Vector3.zero
-					part.AssemblyAngularVelocity = Vector3.zero
-				end
+				myRoot.AssemblyLinearVelocity = Vector3.zero
+				myRoot.AssemblyAngularVelocity = Vector3.zero
 				myRoot.CFrame = originCf
 			end)
 		end
@@ -1125,6 +1329,7 @@ local function Launch()
 		Default = AUTO_CAPTURE_NAMES[1],
 		Callback = function()
 			RT.AutoCaptureIndex = 1
+			RT.AutoCaptureLastStep = os.clock()
 		end,
 	})
 
@@ -1195,10 +1400,8 @@ local function Launch()
 		local orbitPos = centerPos + offset
 
 		pcall(function()
-			for _, part in ipairs(GetCharacterParts(myChar)) do
-				part.AssemblyLinearVelocity = Vector3.zero
-				part.AssemblyAngularVelocity = Vector3.zero
-			end
+			myRoot.AssemblyLinearVelocity = Vector3.zero
+			myRoot.AssemblyAngularVelocity = Vector3.zero
 			myRoot.CFrame = CFrame.lookAt(orbitPos, centerPos)
 		end)
 	end
@@ -1255,7 +1458,7 @@ local function Launch()
 		Text = "Box",
 		Default = false,
 	}):AddColorPicker("EspBoxColor", {
-		Default = Color3.fromRGB(255, 255, 255),
+		Default = DEFAULT_ACCENT,
 		Title = "Box Color",
 	})
 
@@ -1269,10 +1472,10 @@ local function Launch()
 		Text = "Health Bar",
 		Default = false,
 	}):AddColorPicker("EspHealthMaxColor", {
-		Default = Color3.fromRGB(41, 255, 0),
+		Default = DEFAULT_ACCENT,
 		Title = "Max Health Color",
 	}):AddColorPicker("EspHealthLowColor", {
-		Default = Color3.fromRGB(255, 0, 0),
+		Default = SECONDARY_PURPLE,
 		Title = "Low Health Color",
 	})
 
@@ -1280,7 +1483,7 @@ local function Launch()
 		Text = "Chams",
 		Default = false,
 	}):AddColorPicker("EspChamsColor", {
-		Default = Color3.fromRGB(255, 255, 255),
+		Default = DEFAULT_ACCENT,
 		Title = "Chams Color",
 	})
 
@@ -1294,7 +1497,7 @@ local function Launch()
 		Text = "Skeleton",
 		Default = false,
 	}):AddColorPicker("EspSkeletonColor", {
-		Default = Color3.fromRGB(255, 255, 255),
+		Default = DEFAULT_ACCENT,
 		Title = "Skeleton Color",
 	})
 
@@ -1302,7 +1505,7 @@ local function Launch()
 		Text = "Head Dot",
 		Default = false,
 	}):AddColorPicker("EspHeadDotColor", {
-		Default = Color3.fromRGB(255, 255, 255),
+		Default = DEFAULT_ACCENT,
 		Title = "Head Dot Color",
 	})
 
@@ -1310,7 +1513,7 @@ local function Launch()
 		Text = "Tracers",
 		Default = false,
 	}):AddColorPicker("EspTracersColor", {
-		Default = Color3.fromRGB(255, 255, 255),
+		Default = DEFAULT_ACCENT,
 		Title = "Tracers Color",
 	})
 
@@ -1324,7 +1527,7 @@ local function Launch()
 		Text = "Name",
 		Default = false,
 	}):AddColorPicker("EspNameColor", {
-		Default = Color3.fromRGB(255, 255, 255),
+		Default = DEFAULT_ACCENT,
 		Title = "Name Color",
 	})
 
@@ -1332,7 +1535,7 @@ local function Launch()
 		Text = "Distance",
 		Default = false,
 	}):AddColorPicker("EspDistanceColor", {
-		Default = Color3.fromRGB(255, 255, 255),
+		Default = DEFAULT_ACCENT,
 		Title = "Distance Color",
 	})
 
@@ -1340,7 +1543,7 @@ local function Launch()
 		Text = "Tool",
 		Default = false,
 	}):AddColorPicker("EspToolColor", {
-		Default = Color3.fromRGB(255, 255, 255),
+		Default = DEFAULT_ACCENT,
 		Title = "Tool Color",
 	})
 
@@ -1348,7 +1551,7 @@ local function Launch()
 		Text = "OOF ARROW",
 		Default = false,
 	}):AddColorPicker("EspOofArrowColor", {
-		Default = Color3.fromRGB(255, 255, 255),
+		Default = DEFAULT_ACCENT,
 		Title = "OOF Arrow Color",
 	})
 
@@ -1356,7 +1559,7 @@ local function Launch()
 
 	ChecksBox:AddToggle("CheckDead", {
 		Text = "Dead",
-		Default = true,
+		Default = false,
 	})
 
 	ChecksBox:AddToggle("CheckForceField", {
@@ -1382,13 +1585,24 @@ local function Launch()
 	EspMiscBox:AddToggle("EspOutline", {
 		Text = "Outline",
 		Default = false,
+	}):AddColorPicker("EspOutlineColor", {
+		Default = SECONDARY_PURPLE,
+		Title = "Outline Color",
+	})
+
+	EspMiscBox:AddSlider("OutlineThickness", {
+		Text = "Outline Thickness",
+		Default = 2,
+		Min = 1,
+		Max = 5,
+		Rounding = 0,
 	})
 
 	EspMiscBox:AddToggle("EspTarget", {
 		Text = "Target ESP",
 		Default = false,
 	}):AddColorPicker("EspTargetColor", {
-		Default = Color3.fromRGB(255, 0, 0),
+		Default = RED_COLOR,
 		Title = "Target ESP Color",
 	})
 
@@ -1412,7 +1626,7 @@ local function Launch()
 				RT.OrigAmbient = Lighting.Ambient
 				RT.OrigOutdoorAmbient = Lighting.OutdoorAmbient
 				local picker = Library.Options.AmbientColor
-				local color = picker and picker.Value or Color3.fromRGB(255, 255, 255)
+				local color = picker and picker.Value or DEFAULT_ACCENT
 				Lighting.Ambient = color
 				Lighting.OutdoorAmbient = color
 			else
@@ -1421,7 +1635,7 @@ local function Launch()
 			end
 		end,
 	}):AddColorPicker("AmbientColor", {
-		Default = Color3.fromRGB(255, 255, 255),
+		Default = DEFAULT_ACCENT,
 		Title = "Ambient Color",
 		Callback = function(color)
 			if Library.Toggles.WorldAmbient and Library.Toggles.WorldAmbient.Value then
@@ -1489,7 +1703,7 @@ local function Launch()
 						NumberSequenceKeypoint.new(0.8, 0.75),
 						NumberSequenceKeypoint.new(1, 0.4),
 					}),
-					450,
+					320,
 					NumberRange.new(14, 24)
 				)
 			end
@@ -1513,7 +1727,7 @@ local function Launch()
 						NumberSequenceKeypoint.new(0.85, 0.45),
 						NumberSequenceKeypoint.new(1, 0.25),
 					}),
-					240,
+					180,
 					NumberRange.new(12, 20)
 				)
 			end
@@ -1586,7 +1800,7 @@ local function Launch()
 					Lighting.ClockTime = slider.Value
 				end
 				if not RT.TimeConn then
-					RT.TimeConn = RunService.RenderStepped:Connect(function()
+					RT.TimeConn = RunService.Heartbeat:Connect(function()
 						local t = Library.Toggles.WorldTime
 						local s = Library.Options.TimeOfDay
 						if t and t.Value and s then
@@ -1619,7 +1833,7 @@ local function Launch()
 	})
 
 	local function ApplySkybox(name)
-		local data = Skyboxes[name]
+		local data = Skyboxes[name] or Skyboxes["Blue Night"]
 		if not data then
 			return
 		end
@@ -1649,7 +1863,7 @@ local function Launch()
 					end
 				end
 				local drop = Library.Options.SkyboxList
-				ApplySkybox((drop and drop.Value) or "Space")
+				ApplySkybox((drop and drop.Value) or "Blue Night")
 			else
 				if RT.CustomSky then
 					RT.CustomSky:Destroy()
@@ -1668,7 +1882,7 @@ local function Launch()
 	WorldBox:AddDropdown("SkyboxList", {
 		Text = "Skybox",
 		Values = SkyboxOrder,
-		Default = "Space",
+		Default = "Blue Night",
 		Callback = function(value)
 			if Library.Toggles.WorldSkybox and Library.Toggles.WorldSkybox.Value and value then
 				ApplySkybox(value)
@@ -1676,7 +1890,91 @@ local function Launch()
 		end,
 	})
 
+	-- =========================================================================
+	-- LOW GFX OPTIMIZADO (FORCEFIELD PARTICLES + ANTI-LAG)
+	-- =========================================================================
+	local function IsForceFieldEffect(obj)
+		if not obj then
+			return false
+		end
+		if obj:IsA("ForceField") then
+			return true
+		end
+		local anc = obj.Parent
+		while anc do
+			if anc:IsA("ForceField") then
+				return true
+			end
+			anc = anc.Parent
+		end
+		local lower = string.lower(obj.Name)
+		if (obj:IsA("ParticleEmitter") or obj:IsA("PointLight") or obj:IsA("SelectionBox") or obj:IsA("Highlight"))
+			and (string.find(lower, "forcefield", 1, true) or string.find(lower, "ff", 1, true) or string.find(lower, "shield", 1, true) or string.find(lower, "bubble", 1, true))
+		then
+			return true
+		end
+		return false
+	end
+
+	local function OptimizeInstanceForLowGfx(obj)
+		if not obj or not obj.Parent or RT.LowGfxCache[obj] ~= nil then
+			return
+		end
+
+		if obj:IsA("ForceField") then
+			RT.LowGfxCache[obj] = { Parent = obj.Parent, Visible = obj.Visible }
+			pcall(function()
+				obj.Visible = false
+				obj.Parent = nil
+			end)
+		elseif IsForceFieldEffect(obj) then
+			if obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Beam") or obj:IsA("Fire") or obj:IsA("Smoke") or obj:IsA("Sparkles") then
+				RT.LowGfxCache[obj] = { Enabled = obj.Enabled }
+				obj.Enabled = false
+			elseif obj:IsA("BasePart") then
+				RT.LowGfxCache[obj] = {
+					Material = obj.Material,
+					CastShadow = obj.CastShadow,
+					Reflectance = obj.Reflectance,
+					Transparency = obj.Transparency,
+				}
+				obj.Material = Enum.Material.SmoothPlastic
+				obj.CastShadow = false
+				obj.Reflectance = 0
+				obj.Transparency = 1
+			end
+		elseif obj:IsA("BasePart") then
+			RT.LowGfxCache[obj] = {
+				Material = obj.Material,
+				CastShadow = obj.CastShadow,
+				Reflectance = obj.Reflectance,
+			}
+			obj.Material = Enum.Material.SmoothPlastic
+			obj.CastShadow = false
+			obj.Reflectance = 0
+		elseif obj:IsA("Decal") or obj:IsA("Texture") then
+			RT.LowGfxCache[obj] = { Transparency = obj.Transparency }
+			obj.Transparency = 1
+		elseif obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Beam") or obj:IsA("Smoke") or obj:IsA("Fire") or obj:IsA("Sparkles") then
+			RT.LowGfxCache[obj] = { Enabled = obj.Enabled }
+			obj.Enabled = false
+		elseif obj:IsA("Explosion") then
+			RT.LowGfxCache[obj] = { Visible = obj.Visible }
+			obj.Visible = false
+		elseif obj:IsA("SurfaceAppearance") then
+			RT.LowGfxCache[obj] = { Parent = obj.Parent }
+			pcall(function()
+				obj.Parent = nil
+			end)
+		end
+	end
+
 	local function ToggleLowGFX(enabled)
+		if RT.LowGfxConn then
+			RT.LowGfxConn:Disconnect()
+			RT.LowGfxConn = nil
+		end
+
 		if enabled then
 			RT.OrigGlobalShadows = Lighting.GlobalShadows
 			RT.OrigEnvDiffuse = Lighting.EnvironmentDiffuseScale
@@ -1715,24 +2013,19 @@ local function Launch()
 				end
 			end
 
-			for _, obj in ipairs(workspace:GetDescendants()) do
-				if obj:IsA("BasePart") then
-					RT.LowGfxCache[obj] = {
-						Material = obj.Material,
-						CastShadow = obj.CastShadow,
-						Reflectance = obj.Reflectance,
-					}
-					obj.Material = Enum.Material.SmoothPlastic
-					obj.CastShadow = false
-					obj.Reflectance = 0
-				elseif obj:IsA("Decal") or obj:IsA("Texture") then
-					RT.LowGfxCache[obj] = { Transparency = obj.Transparency }
-					obj.Transparency = 1
-				elseif obj:IsA("ParticleEmitter") or obj:IsA("Trail") or obj:IsA("Beam") or obj:IsA("Smoke") or obj:IsA("Fire") or obj:IsA("Sparkles") then
-					RT.LowGfxCache[obj] = { Enabled = obj.Enabled }
-					obj.Enabled = false
+			local descendants = workspace:GetDescendants()
+			for i = 1, #descendants do
+				OptimizeInstanceForLowGfx(descendants[i])
+				if i % 1000 == 0 then
+					task.wait()
 				end
 			end
+
+			RT.LowGfxConn = workspace.DescendantAdded:Connect(function(desc)
+				if Library.Toggles.WorldLowGFX and Library.Toggles.WorldLowGFX.Value then
+					OptimizeInstanceForLowGfx(desc)
+				end
+			end)
 		else
 			Lighting.GlobalShadows = RT.OrigGlobalShadows
 			Lighting.EnvironmentDiffuseScale = RT.OrigEnvDiffuse
@@ -1750,10 +2043,14 @@ local function Launch()
 			end
 
 			for obj, props in pairs(RT.LowGfxCache) do
-				if obj and obj.Parent then
+				if obj then
 					for prop, val in pairs(props) do
 						pcall(function()
-							obj[prop] = val
+							if prop == "Parent" then
+								obj.Parent = val
+							else
+								obj[prop] = val
+							end
 						end)
 					end
 				end
@@ -1776,14 +2073,14 @@ local function Launch()
 		Text = "Enabled",
 		Default = false,
 	}):AddColorPicker("CrosshairColor", {
-		Default = Color3.fromRGB(255, 255, 255),
+		Default = DEFAULT_ACCENT,
 		Title = "Crosshair Color",
 	})
 
 	CrosshairBox:AddDropdown("CrosshairOrigin", {
 		Text = "Origin",
 		Values = { "Mouse", "Center" },
-		Default = "Mouse",
+		Default = IsMobile and "Center" or "Mouse",
 	})
 
 	CrosshairBox:AddSlider("CrosshairWidth", {
@@ -1814,7 +2111,7 @@ local function Launch()
 		Text = "Dot",
 		Default = false,
 	}):AddColorPicker("CrosshairDotColor", {
-		Default = Color3.fromRGB(255, 255, 255),
+		Default = SECONDARY_PURPLE,
 		Title = "Dot Color",
 	})
 
@@ -1882,31 +2179,31 @@ local function Launch()
 	})
 
 	-- =========================================================================
-	-- MISC TAB -> Left: Player | Right: Utility (incl. Anti Pveye & Admin Notify)
+	-- MISC TAB
 	-- =========================================================================
 	local PlayerBox = MiscTab:AddLeftGroupbox("Player")
 	local UtilityBox = MiscTab:AddRightGroupbox("Utility")
 
-	local function SetSlippery(enabled, customProp)
+	local function SetFrictionProps(enabled)
 		local char = LocalPlayer.Character
 		if enabled then
 			for _, part in ipairs(GetCharacterParts(char)) do
-				if RT.SlipperyCache[part] == nil then
-					RT.SlipperyCache[part] = part.CustomPhysicalProperties or false
+				if RT.FrictionCache[part] == nil then
+					RT.FrictionCache[part] = part.CustomPhysicalProperties or false
 				end
 				pcall(function()
-					part.CustomPhysicalProperties = customProp or RT.SlipperyProps
+					part.CustomPhysicalProperties = RT.ZeroFrictionProps
 				end)
 			end
 		else
-			for part, prev in pairs(RT.SlipperyCache) do
+			for part, prev in pairs(RT.FrictionCache) do
 				if part and part.Parent then
 					pcall(function()
 						part.CustomPhysicalProperties = (prev ~= false) and prev or nil
 					end)
 				end
 			end
-			table.clear(RT.SlipperyCache)
+			table.clear(RT.FrictionCache)
 		end
 	end
 
@@ -1919,7 +2216,7 @@ local function Launch()
 			RT.SpeedSteppedConn:Disconnect()
 			RT.SpeedSteppedConn = nil
 		end
-		SetSlippery(false)
+		SetFrictionProps(false)
 	end
 
 	local function ApplySpeedVelocity(dt, isPrePhysics)
@@ -1940,23 +2237,9 @@ local function Launch()
 		local speed = (speedSlider and speedSlider.Value) or 32
 		local moveDir = humanoid.MoveDirection
 
-		if method == "Slippery" then
-			SetSlippery(true, RT.SlipperyProps)
-			if moveDir.Magnitude > 0.01 then
-				local seat = GetActiveSeat(char, humanoid)
-				local target = seat or root
-				target.AssemblyLinearVelocity = Vector3.new(
-					moveDir.X * speed,
-					target.AssemblyLinearVelocity.Y,
-					moveDir.Z * speed
-				)
-			end
-			return
-		end
-
 		if method == "Velocity" then
 			if moveDir.Magnitude > 0.01 then
-				SetSlippery(true, RT.ZeroFrictionProps)
+				SetFrictionProps(true)
 				local dir = moveDir.Unit
 				root.AssemblyLinearVelocity = Vector3.new(
 					dir.X * speed,
@@ -1964,17 +2247,17 @@ local function Launch()
 					dir.Z * speed
 				)
 			else
-				SetSlippery(false)
+				SetFrictionProps(false)
 			end
 		elseif method == "Position" then
-			SetSlippery(false)
+			SetFrictionProps(false)
 			if not isPrePhysics and moveDir.Magnitude > 0.01 then
 				local seat = GetActiveSeat(char, humanoid)
 				local target = seat or root
 				target.CFrame = target.CFrame + (moveDir.Unit * speed * dt)
 			end
 		elseif method == "Vehicle" then
-			SetSlippery(false)
+			SetFrictionProps(false)
 			local seat = GetActiveSeat(char, humanoid)
 			local target = seat or root
 			if moveDir.Magnitude > 0.01 then
@@ -2015,11 +2298,11 @@ local function Launch()
 
 	PlayerBox:AddDropdown("SpeedMethod", {
 		Text = "Speed Method",
-		Values = { "Velocity", "Position", "Slippery", "Vehicle" },
+		Values = { "Velocity", "Position", "Vehicle" },
 		Default = "Velocity",
 		Callback = function(value)
-			if value ~= "Slippery" and value ~= "Velocity" then
-				SetSlippery(false)
+			if value ~= "Velocity" then
+				SetFrictionProps(false)
 			end
 		end,
 	})
@@ -2166,6 +2449,18 @@ local function Launch()
 		Mode = "Toggle",
 	})
 
+	PlayerBox:AddToggle("PlayerAntiSit", {
+		Text = "Anti Sit",
+		Default = false,
+		Callback = function(value)
+			RT.AntiSitEnabled = value == true
+			SyncAntiSitState()
+		end,
+	})
+
+	-- =========================================================================
+	-- ANTI FLING OPTIMIZADO (SIN BAJÓN DE FPS)
+	-- =========================================================================
 	local function RestoreAntiFlingParts()
 		for part, canCollide in pairs(RT.AntiFlingCollideCache) do
 			if part and part.Parent then
@@ -2200,26 +2495,38 @@ local function Launch()
 				return
 			end
 
-			for _, plr in ipairs(Players:GetPlayers()) do
-				if plr ~= LocalPlayer and plr.Character then
-					for _, part in ipairs(plr.Character:GetDescendants()) do
-						if part:IsA("BasePart") and part.CanCollide then
-							if RT.AntiFlingCollideCache[part] == nil then
-								RT.AntiFlingCollideCache[part] = true
-							end
-							part.CanCollide = false
-						end
+			local root = char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso")
+			for _, obj in ipairs(char:GetChildren()) do
+				if obj:IsA("BasePart") then
+					if obj.AssemblyAngularVelocity.Magnitude > 6 then
+						obj.AssemblyAngularVelocity = Vector3.zero
+					end
+					if obj.AssemblyLinearVelocity.Magnitude > 110 then
+						obj.AssemblyLinearVelocity = Vector3.zero
 					end
 				end
 			end
 
-			for _, part in ipairs(GetCharacterParts(char)) do
-				pcall(function()
-					part.AssemblyAngularVelocity = Vector3.zero
-					if part.AssemblyLinearVelocity.Magnitude > 120 then
-						part.AssemblyLinearVelocity = Vector3.zero
-					end
+			local now = os.clock()
+			if root and (now - RT.LastAntiFlingScan) >= 0.55 then
+				RT.LastAntiFlingScan = now
+				AntiFlingOverlapParams.FilterDescendantsInstances = { char }
+				local ok, nearby = pcall(function()
+					return workspace:GetPartBoundsInRadius(root.Position, 9, AntiFlingOverlapParams)
 				end)
+				if ok and type(nearby) == "table" then
+					for i = 1, math.min(#nearby, 20) do
+						local part = nearby[i]
+						if part and part:IsA("BasePart") and part.CanCollide and not part.Anchored then
+							if part.AssemblyLinearVelocity.Magnitude > 80 or part.AssemblyAngularVelocity.Magnitude > 28 then
+								if RT.AntiFlingCollideCache[part] == nil then
+									RT.AntiFlingCollideCache[part] = true
+								end
+								part.CanCollide = false
+							end
+						end
+					end
+				end
 			end
 		end)
 	end
@@ -2237,7 +2544,7 @@ local function Launch()
 	})
 
 	-- =========================================================================
-	-- ANTI PVEYE & ADMIN NOTIFY (WAA LOGIC)
+	-- ANTI PVEYE & ADMIN NOTIFY
 	-- =========================================================================
 	RT.AdminAlertSound = Instance.new("Sound")
 	RT.AdminAlertSound.Name = "GgEzAdminAlertSound"
@@ -2376,46 +2683,26 @@ local function Launch()
 	end
 
 	local ANTI_PVEYE_TRIGGERS = {
-		":view",
-		"!pveye",
-		":pveye",
-		"/pveye",
-		".pveye",
-		"pveye",
-		"!spectate",
-		":spectate",
-		"/spectate",
-		".spectate",
-		"!espectate",
-		":espectate",
-		"/espectate",
-		".espectate",
-		"espectate",
-		"!viewcam",
-		":viewcam",
-		"/viewcam",
-		"viewcam",
-		"!cam",
-		":cam",
-		"/cam",
-		"!watch",
-		":watch",
-		"/watch",
+		"!pveye", ":pveye", "/pveye", ".pveye", "pveye",
+		":view", "!spectate", ":spectate", "/spectate", ".spectate",
+		"!espectate", ":espectate", "/espectate", ".espectate", "espectate",
+		"!viewcam", ":viewcam", "/viewcam", "viewcam",
+		"!cam", ":cam", "/cam", "!watch", ":watch", "/watch",
 	}
 
 	local function MessageHasAntiPveyeCommand(msg)
 		if type(msg) ~= "string" or msg == "" then
 			return false
 		end
-		local lower = string.lower(msg)
+		local lower = string.lower(msg):match("^%s*(.-)%s*$") or ""
+		if lower == "" then
+			return false
+		end
 		for _, trig in ipairs(ANTI_PVEYE_TRIGGERS) do
-			if lower == trig then
-				return true
-			end
-			if string.sub(lower, 1, #trig + 1) == (trig .. " ") then
-				return true
-			end
-			if string.find(lower, "%f[%w!:/%.]" .. trig:gsub("[!:/%.]", "%%%1") .. "%f[^%w]") then
+			if lower == trig
+				or string.sub(lower, 1, #trig + 1) == (trig .. " ")
+				or string.find(lower, trig, 1, true) ~= nil
+			then
 				return true
 			end
 		end
@@ -2423,10 +2710,7 @@ local function Launch()
 	end
 
 	local function TriggerAntiPveyeKick(senderPlr, rawMsg)
-		if Library.Unloaded or RT.AntiPveyeTriggered then
-			return
-		end
-		if not (Library.Toggles.UtilityAntiPveye and Library.Toggles.UtilityAntiPveye.Value) then
+		if Library.Unloaded or not (Library.Toggles.UtilityAntiPveye and Library.Toggles.UtilityAntiPveye.Value) then
 			return
 		end
 		if senderPlr and senderPlr == LocalPlayer then
@@ -2435,10 +2719,11 @@ local function Launch()
 		if not MessageHasAntiPveyeCommand(rawMsg) then
 			return
 		end
-
 		RT.AntiPveyeTriggered = true
-		pcall(function()
-			LocalPlayer:Kick("Anti Pveye")
+		task.spawn(function()
+			pcall(function()
+				LocalPlayer:Kick("Anti Pveye: comando detectado (" .. tostring(rawMsg) .. ")")
+			end)
 		end)
 	end
 
@@ -2501,7 +2786,7 @@ local function Launch()
 	end)
 
 	-- =========================================================================
-	-- UTILITY LOGIC: BackTrack, Kill Respawn (FF), Dead Lock, Desync & Auto Equip
+	-- UTILITY LOGIC
 	-- =========================================================================
 	local function StopDesync()
 		if RT.ActiveDesyncSeat then
@@ -2517,12 +2802,8 @@ local function Launch()
 		local localPlayer = Players.LocalPlayer or Players.PlayerAdded:Wait()
 		local char = localPlayer.Character or localPlayer.CharacterAdded:Wait()
 
-		local root = char:FindFirstChild("HumanoidRootPart")
-			or char:FindFirstChild("Torso")
-			or char:FindFirstChild("UpperTorso")
-
-		local torso = char:FindFirstChild("Torso")
-			or char:FindFirstChild("UpperTorso")
+		local root = char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso")
+		local torso = char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso")
 
 		if char and root and torso then
 			local savedCFrame = root.CFrame
@@ -2575,11 +2856,10 @@ local function Launch()
 		if not char then
 			return
 		end
-
 		local root = char:WaitForChild("HumanoidRootPart", 5)
 		local hum = char:WaitForChild("Humanoid", 5)
 
-		if RT.OrbitAutoNoclip and hum then
+		if (RT.OrbitAutoNoclip or RT.AntiSitEnabled) and hum then
 			ForceAntiSit(char, hum)
 		end
 
@@ -3226,7 +3506,7 @@ local function Launch()
 	})
 
 	ThemeBox:AddLabel("Accent Color"):AddColorPicker("AccentColor", {
-		Default = Color3.fromRGB(129, 74, 160),
+		Default = DEFAULT_ACCENT,
 		Title = "Accent Color",
 		Callback = function(color)
 			Library:SetThemeColor("AccentColor", color)
@@ -3242,7 +3522,7 @@ local function Launch()
 	})
 
 	ThemeBox:AddLabel("Font Color"):AddColorPicker("FontColor", {
-		Default = Library.FontColor,
+		Default = Color3.fromRGB(255, 255, 255),
 		Title = "Font Color",
 		Callback = function(color)
 			Library:SetThemeColor("FontColor", color)
@@ -3418,8 +3698,21 @@ local function Launch()
 		end
 	end
 
+	local function GetOutlineColor()
+		local opt = Library.Options and Library.Options.EspOutlineColor
+		return (opt and opt.Value) or SECONDARY_PURPLE
+	end
+
+	local function GetOutlineThickness()
+		local opt = Library.Options and Library.Options.OutlineThickness
+		return math.clamp(tonumber(opt and opt.Value) or 2, 1, 5)
+	end
+
 	local function UpdateCircleFov(circleFill, circleMain, circleOut, segMains, segOuts, visible, pos, radius, segments, color, outlineEnabled, fillEnabled, fillColor)
 		local segCount = math.clamp(math.floor((segments or 32) + 0.5), 4, 32)
+		local outCol = GetOutlineColor()
+		local outThick = GetOutlineThickness()
+
 		if not visible then
 			if circleFill then pcall(function() circleFill.Visible = false end) end
 			if circleMain then pcall(function() circleMain.Visible = false end) end
@@ -3437,13 +3730,13 @@ local function Launch()
 				circleFill.NumSides = math.max(16, segCount)
 				circleFill.Position = pos
 				circleFill.Radius = radius
-				circleFill.Color = fillColor or color
+				circleFill.Color = fillColor or SECONDARY_PURPLE
 				circleFill.Transparency = 0.22
 			end)
 		end
 
 		if circleMain then pcall(function() circleMain.NumSides = segCount end) end
-		if circleOut then pcall(function() circleOut.NumSides = segCount end) end
+		if circleOut then pcall(function() circleOut.NumSides = segCount; circleOut.Thickness = outThick + 1.5 end) end
 
 		if segCount >= 32 then
 			for i = 1, 32 do
@@ -3461,7 +3754,7 @@ local function Launch()
 				if outlineEnabled then
 					circleOut.Position = pos
 					circleOut.Radius = radius
-					circleOut.Color = Color3.new(0, 0, 0)
+					circleOut.Color = outCol
 				end
 			end
 			return
@@ -3483,9 +3776,10 @@ local function Launch()
 				if outLine then
 					outLine.Visible = outlineEnabled
 					if outlineEnabled then
+						outLine.Thickness = outThick + 1.5
 						outLine.From = pA
 						outLine.To = pB
-						outLine.Color = Color3.new(0, 0, 0)
+						outLine.Color = outCol
 					end
 				end
 				if mainLine then
@@ -3514,10 +3808,10 @@ local function Launch()
 		table.insert(RT.CrosshairLines, NewDrawing("Line", { Thickness = 2, Visible = false, ZIndex = 5 }))
 	end
 
-	local CrosshairDotOutline = NewDrawing("Circle", { Thickness = 2, NumSides = 16, Filled = true, Visible = false, ZIndex = 4 })
-	local CrosshairDotMain = NewDrawing("Circle", { Thickness = 1, NumSides = 16, Filled = true, Visible = false, ZIndex = 5 })
+	local CrosshairDotOutline = NewDrawing("Circle", { Thickness = 2, NumSides = 20, Filled = true, Visible = false, ZIndex = 4 })
+	local CrosshairDotMain = NewDrawing("Circle", { Thickness = 1, NumSides = 20, Filled = true, Visible = false, ZIndex = 5 })
 	local CrosshairTextGg = NewDrawing("Text", { Center = false, Outline = true, Size = 18, Visible = false, ZIndex = 6, Text = "Gg", Color = Color3.fromRGB(255, 255, 255) })
-	local CrosshairTextEz = NewDrawing("Text", { Center = false, Outline = true, Size = 18, Visible = false, ZIndex = 6, Text = "Ez", Color = Color3.fromRGB(255, 255, 255) })
+	local CrosshairTextEz = NewDrawing("Text", { Center = false, Outline = true, Size = 18, Visible = false, ZIndex = 6, Text = "Ez", Color = DEFAULT_ACCENT })
 
 	local function HideCrosshair()
 		for i = 1, 4 do
@@ -3584,8 +3878,8 @@ local function Launch()
 				BoxMain = NewDrawing("Square", { Thickness = 1.5, Filled = false, Visible = false, ZIndex = 2 }),
 				HealthOutline = NewDrawing("Square", { Thickness = 1, Filled = true, Visible = false, ZIndex = 1 }),
 				HealthFill = NewDrawing("Square", { Thickness = 1, Filled = true, Visible = false, ZIndex = 2 }),
-				HeadDotOutline = NewDrawing("Circle", { Thickness = 2, NumSides = 20, Filled = false, Visible = false, ZIndex = 1 }),
-				HeadDot = NewDrawing("Circle", { Thickness = 1, NumSides = 20, Filled = true, Visible = false, ZIndex = 2 }),
+				HeadDotOutline = NewDrawing("Circle", { Thickness = 2, NumSides = 24, Filled = false, Visible = false, ZIndex = 1 }),
+				HeadDot = NewDrawing("Circle", { Thickness = 1, NumSides = 24, Filled = true, Visible = false, ZIndex = 2 }),
 				TracerOutline = NewDrawing("Line", { Thickness = 3, Visible = false, ZIndex = 1 }),
 				TracerMain = NewDrawing("Line", { Thickness = 1.5, Visible = false, ZIndex = 2 }),
 				NameText = NewDrawing("Text", { Center = true, Outline = true, Size = 13, Visible = false, ZIndex = 3 }),
@@ -3647,6 +3941,7 @@ local function Launch()
 			hl.Parent = char
 		end
 
+		local outCol = GetOutlineColor()
 		local prev = RT.ChamsAppliedState[player]
 		local needsPartMutation = (mode == "Wireframe" or mode == "Textured" or mode == "Solid")
 		local stateChanged = (not prev)
@@ -3654,6 +3949,7 @@ local function Launch()
 			or prev.mode ~= mode
 			or prev.color ~= color
 			or prev.outline ~= outlineEnabled
+			or prev.outCol ~= outCol
 
 		if not stateChanged then
 			if not hl.Enabled then hl.Enabled = true end
@@ -3669,11 +3965,12 @@ local function Launch()
 			mode = mode,
 			color = color,
 			outline = outlineEnabled,
+			outCol = outCol,
 		}
 
 		hl.Enabled = true
 		hl.FillColor = color
-		hl.OutlineColor = outlineEnabled and Color3.new(0, 0, 0) or color
+		hl.OutlineColor = outlineEnabled and outCol or color
 
 		if mode == "Cleanest" then
 			hl.FillTransparency = 0.58
@@ -3734,40 +4031,6 @@ local function Launch()
 		end
 	end
 
-	local function GetCachedCharState(char, hum)
-		local now = os.clock()
-		local c = RT.CombatCheckCache[char]
-		if c and (now - c.t) < 0.6 then
-			c.inVehicle = (hum and (hum.SeatPart ~= nil or hum.Sit)) or false
-			return c
-		end
-
-		local parts = 0
-		local invisibleParts = 0
-		local hasFF = false
-		local inVehicle = (hum and (hum.SeatPart ~= nil or hum.Sit)) or false
-
-		for _, obj in ipairs(char:GetChildren()) do
-			if obj:IsA("ForceField") then
-				hasFF = true
-			elseif obj:IsA("BasePart") and obj.Name ~= "HumanoidRootPart" then
-				parts += 1
-				if obj.Transparency >= 0.92 then
-					invisibleParts += 1
-				end
-			end
-		end
-
-		local state = {
-			t = now,
-			invisible = (parts > 0 and invisibleParts == parts),
-			forceField = hasFF,
-			inVehicle = inVehicle,
-		}
-		RT.CombatCheckCache[char] = state
-		return state
-	end
-
 	local function ShouldSkipPlayer(player, char, humanoid)
 		if Library.Unloaded or not char or not humanoid then return true end
 		local selfEsp = Library.Toggles.EspSelf and Library.Toggles.EspSelf.Value
@@ -3826,7 +4089,7 @@ local function Launch()
 		if not (Library.Toggles.EspTarget and Library.Toggles.EspTarget.Value) or not AnyEspActive() then return nil end
 		local mouseLoc = UserInputService:GetMouseLocation()
 		local center = Vector2.new(viewport.X * 0.5, viewport.Y * 0.5)
-		local ref = (mouseLoc.X > 0 or mouseLoc.Y > 0) and mouseLoc or center
+		local ref = (not IsMobile and (mouseLoc.X > 0 or mouseLoc.Y > 0)) and mouseLoc or center
 		local bestPlr, bestDist = nil, math.huge
 		for _, plr in ipairs(Players:GetPlayers()) do
 			local char = plr.Character
@@ -3848,6 +4111,8 @@ local function Launch()
 	local function DrawCornerBox(entry, x, y, w, h, color, outline)
 		local lenX = math.max(4, math.floor(w * 0.25))
 		local lenY = math.max(4, math.floor(h * 0.22))
+		local outCol = GetOutlineColor()
+		local outThick = GetOutlineThickness()
 		local segments = {
 			{ Vector2.new(x, y), Vector2.new(x + lenX, y) },
 			{ Vector2.new(x, y), Vector2.new(x, y + lenY) },
@@ -3864,7 +4129,10 @@ local function Launch()
 			local mainLine = entry.CornerMain[i]
 			if outLine then
 				outLine.Visible = outline
-				if outline then outLine.From, outLine.To, outLine.Color = a, b, Color3.new(0, 0, 0) end
+				if outline then
+					outLine.Thickness = outThick + 1.5
+					outLine.From, outLine.To, outLine.Color = a, b, outCol
+				end
 			end
 			if mainLine then
 				mainLine.Visible, mainLine.From, mainLine.To, mainLine.Color = true, a, b, color
@@ -3896,10 +4164,16 @@ local function Launch()
 		return fallback
 	end
 
+	local function GetAimbotSyncMode()
+		return tostring(GetOpt("AimbotFovOrigin", "Camera"))
+	end
+
 	local function GetFovCenterForMode(cam, mode)
 		local viewport = cam.ViewportSize
 		local center = Vector2.new(viewport.X * 0.5, viewport.Y * 0.5)
-		if tostring(mode) == "Camera" then return center end
+		if IsMobile or tostring(mode) == "Camera" then
+			return center
+		end
 		local mouseLoc = UserInputService:GetMouseLocation()
 		return (mouseLoc.X > 0 or mouseLoc.Y > 0) and mouseLoc or center
 	end
@@ -3912,15 +4186,7 @@ local function Launch()
 	end
 
 	local function IsKeyPickerTriggered(pickerName)
-		local kp = Library.Options and Library.Options[pickerName]
-		if not kp or kp.Key == "None" then return true end
-		if kp.Mode == "Toggle" then return kp.Toggled == true end
-		local key = tostring(kp.Key)
-		if key == "MouseButton1" then return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
-		elseif key == "MouseButton2" then return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
-		elseif key == "MouseButton3" then return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton3) end
-		local ok, enumItem = pcall(function() return Enum.KeyCode[key] end)
-		return ok and enumItem and UserInputService:IsKeyDown(enumItem) or false
+		return IsPickerActive(pickerName)
 	end
 
 	local function PassesCombatChecks(plr, char, hum, ignoreWallCheck, ignoreVehicleCheck)
@@ -3955,7 +4221,7 @@ local function Launch()
 		RT.FastWallParams.FilterDescendantsInstances = excludes
 
 		local curOrigin, remaining = origin, dir
-		for _ = 1, 6 do
+		for _ = 1, 5 do
 			local hit = workspace:Raycast(curOrigin, remaining, RT.FastWallParams)
 			if not hit or not hit.Instance then return true end
 			local inst = hit.Instance
@@ -4029,6 +4295,8 @@ local function Launch()
 						if d <= bestDist and IsFastPartVisible(cam, char, part, magicBullet) then
 							bestDist, bestPart = d, part
 						end
+					elseif IsMobile and (part.Position - cam.CFrame.Position).Magnitude <= 120 then
+						bestPart = part
 					end
 				end
 			end
@@ -4045,7 +4313,8 @@ local function Launch()
 		RT.SilentHooking = false
 		if not ok or not part or not part.Parent or not PassesHitChance() then return nil end
 		local dir = part.Position - origin
-		return dir.Magnitude > 0.0001 and (dir.Unit * (length or 1000)) or nil
+		if dir.Magnitude <= 0.0001 then return nil end
+		return dir.Unit * (length or 1000)
 	end
 
 	local function HasAutoFireTarget()
@@ -4077,15 +4346,19 @@ local function Launch()
 	end
 
 	local function SimulateClickOnce()
+		local cam = workspace.CurrentCamera
+		local vp = cam and cam.ViewportSize or Vector2.new(1000, 600)
 		local m = UserInputService:GetMouseLocation()
-		local x, y = (m.X > 0) and m.X or 500, (m.Y > 0) and m.Y or 500
-		if typeof(mouse1press) == "function" and typeof(mouse1release) == "function" then
+		local x = (not IsMobile and m.X > 0) and m.X or (vp.X * 0.5)
+		local y = (not IsMobile and m.Y > 0) and m.Y or (vp.Y * 0.5)
+
+		if not IsMobile and typeof(mouse1press) == "function" and typeof(mouse1release) == "function" then
 			pcall(mouse1press)
 			task.wait(0.015)
 			pcall(mouse1release)
 			return
 		end
-		if typeof(mouse1click) == "function" then
+		if not IsMobile and typeof(mouse1click) == "function" then
 			pcall(mouse1click)
 			return
 		end
@@ -4122,8 +4395,11 @@ local function Launch()
 					return oldNamecall(self, ...)
 				end
 				local method = getnamecallmethod()
+				local silentMethod = tostring(GetOpt("SilentMethod", "Raycast"))
 				local magicBullet = IsToggleOn("SilentMagicBullet")
-				if method == "Raycast" and self == workspace then
+				local bulletTeleport = IsToggleOn("SilentBulletTeleport")
+
+				if method == "Raycast" and self == workspace and (silentMethod == "Raycast" or bulletTeleport) then
 					local origin, direction, rayParams = ...
 					if typeof(origin) == "Vector3" and typeof(direction) == "Vector3" then
 						local newDir = GetSilentDirection(origin, direction.Magnitude)
@@ -4131,11 +4407,6 @@ local function Launch()
 							if magicBullet and typeof(rayParams) == "RaycastParams" then
 								local filterList = {}
 								for _, item in ipairs(rayParams.FilterDescendantsInstances) do table.insert(filterList, item) end
-								for _, child in ipairs(workspace:GetChildren()) do
-									if child ~= workspace.CurrentCamera and not Players:GetPlayerFromCharacter(child) then
-										table.insert(filterList, child)
-									end
-								end
 								local patched = RaycastParams.new()
 								patched.FilterType = Enum.RaycastFilterType.Exclude
 								patched.FilterDescendantsInstances = filterList
@@ -4146,13 +4417,23 @@ local function Launch()
 							return oldNamecall(self, origin, newDir, select(3, ...))
 						end
 					end
-				elseif (method == "FindPartOnRay" or method == "FindPartOnRayWithIgnoreList" or method == "FindPartOnRayWithWhitelist") and self == workspace then
+				elseif (method == "FindPartOnRay" or method == "FindPartOnRayWithIgnoreList" or method == "FindPartOnRayWithWhitelist")
+					and self == workspace
+					and (silentMethod == "FindPartOnRay" or bulletTeleport)
+				then
 					local ray = ...
 					if typeof(ray) == "Ray" then
 						local newDir = GetSilentDirection(ray.Origin, ray.Direction.Magnitude)
 						if newDir then return oldNamecall(self, Ray.new(ray.Origin, newDir), select(2, ...)) end
 					end
-				elseif (method == "ScreenPointToRay" or method == "ViewportPointToRay") and self == workspace.CurrentCamera then
+				elseif method == "ScreenPointToRay" and self == workspace.CurrentCamera and (silentMethod == "ScreenPointToRay" or bulletTeleport) then
+					local ray = oldNamecall(self, ...)
+					if typeof(ray) == "Ray" then
+						local newDir = GetSilentDirection(ray.Origin, 1000)
+						if newDir then return Ray.new(ray.Origin, newDir) end
+					end
+					return ray
+				elseif method == "ViewportPointToRay" and self == workspace.CurrentCamera and (silentMethod == "ViewPointToRay" or bulletTeleport) then
 					local ray = oldNamecall(self, ...)
 					if typeof(ray) == "Ray" then
 						local newDir = GetSilentDirection(ray.Origin, 1000)
@@ -4174,21 +4455,13 @@ local function Launch()
 		RestoreAllChamsParts()
 		HideCrosshair()
 		HideSnaplines()
-		UpdateFovDisplay(false, Vector2.zero, 0, 32, Color3.new(1, 1, 1), false, false, Color3.new(1, 1, 1))
-		UpdateSilentFovDisplay(false, Vector2.zero, 0, 32, Color3.new(1, 1, 1), false, false, Color3.new(1, 1, 1))
+		UpdateFovDisplay(false, Vector2.zero, 0, 32, DEFAULT_ACCENT, false, false, SECONDARY_PURPLE)
+		UpdateSilentFovDisplay(false, Vector2.zero, 0, 32, DEFAULT_ACCENT, false, false, SECONDARY_PURPLE)
 		if RT.KeybindListFrame then pcall(function() RT.KeybindListFrame.Visible = false end) end
 	end
 
 	local function IsAimbotTriggered()
-		local kp = Library.Options.AimbotKey
-		if not kp or kp.Key == "None" then return true end
-		if kp.Mode == "Toggle" then return kp.Toggled == true end
-		local key = tostring(kp.Key)
-		if key == "MouseButton1" then return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
-		elseif key == "MouseButton2" then return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
-		elseif key == "MouseButton3" then return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton3) end
-		local ok, enumItem = pcall(function() return Enum.KeyCode[key] end)
-		return ok and enumItem and UserInputService:IsKeyDown(enumItem) or false
+		return IsPickerActive("AimbotKey")
 	end
 
 	local function IsPartVisibleFromCamera(cam, char, part)
@@ -4207,7 +4480,7 @@ local function Launch()
 		rayParams.FilterDescendantsInstances = excludes
 
 		local curOrigin, remaining = origin, dir
-		for _ = 1, 6 do
+		for _ = 1, 5 do
 			local hit = workspace:Raycast(curOrigin, remaining, rayParams)
 			if not hit then return true end
 			local inst = hit.Instance
@@ -4293,9 +4566,14 @@ local function Launch()
 			return
 		end
 		local dest = Vector2.new(sp.X, sp.Y)
+		local outCol = GetOutlineColor()
+		local outThick = GetOutlineThickness()
 		if lineOut then
 			lineOut.Visible = outlineEnabled
-			if outlineEnabled then lineOut.From, lineOut.To, lineOut.Color = fromPos, dest, Color3.new(0, 0, 0) end
+			if outlineEnabled then
+				lineOut.Thickness = outThick + 1.5
+				lineOut.From, lineOut.To, lineOut.Color = fromPos, dest, outCol
+			end
 		end
 		if lineMain then
 			lineMain.Visible, lineMain.From, lineMain.To, lineMain.Color = true, fromPos, dest, color
@@ -4308,14 +4586,16 @@ local function Launch()
 			return
 		end
 
-		local mainColor = (Library.Options.CrosshairColor and Library.Options.CrosshairColor.Value) or Color3.fromRGB(255, 255, 255)
+		local mainColor = (Library.Options.CrosshairColor and Library.Options.CrosshairColor.Value) or DEFAULT_ACCENT
 		local width = (Library.Options.CrosshairWidth and Library.Options.CrosshairWidth.Value) or 2
 		local radius = (Library.Options.CrosshairRadius and Library.Options.CrosshairRadius.Value) or 8
 		local length = (Library.Options.CrosshairLength and Library.Options.CrosshairLength.Value) or 10
 		local dotEnabled = Library.Toggles.CrosshairDot and Library.Toggles.CrosshairDot.Value
-		local dotColor = (Library.Options.CrosshairDotColor and Library.Options.CrosshairDotColor.Value) or Color3.fromRGB(255, 255, 255)
+		local dotColor = (Library.Options.CrosshairDotColor and Library.Options.CrosshairDotColor.Value) or SECONDARY_PURPLE
 		local spinEnabled = Library.Toggles.CrosshairSpin and Library.Toggles.CrosshairSpin.Value
 		local spinSpeed = (Library.Options.CrosshairSpinSpeed and Library.Options.CrosshairSpinSpeed.Value) or 4
+		local outCol = GetOutlineColor()
+		local outThick = GetOutlineThickness()
 
 		if spinEnabled then RT.CrosshairSpinAngle += spinSpeed * dt else RT.CrosshairSpinAngle = 0 end
 
@@ -4328,35 +4608,26 @@ local function Launch()
 			if RT.CrosshairOutlines[i] then
 				RT.CrosshairOutlines[i].Visible = outlineEnabled
 				if outlineEnabled then
-					RT.CrosshairOutlines[i].Thickness = width + 2
-					RT.CrosshairOutlines[i].From = pStart
-					RT.CrosshairOutlines[i].To = pEnd
-					RT.CrosshairOutlines[i].Color = Color3.new(0, 0, 0)
+					RT.CrosshairOutlines[i].Thickness = width + outThick
+					RT.CrosshairOutlines[i].From, RT.CrosshairOutlines[i].To, RT.CrosshairOutlines[i].Color = pStart, pEnd, outCol
 				end
 			end
 			if RT.CrosshairLines[i] then
-				RT.CrosshairLines[i].Visible = true
-				RT.CrosshairLines[i].Thickness = width
-				RT.CrosshairLines[i].From = pStart
-				RT.CrosshairLines[i].To = pEnd
-				RT.CrosshairLines[i].Color = mainColor
+				RT.CrosshairLines[i].Visible, RT.CrosshairLines[i].Thickness, RT.CrosshairLines[i].From, RT.CrosshairLines[i].To, RT.CrosshairLines[i].Color = true, width, pStart, pEnd, mainColor
 			end
 		end
 
+		local dotRadius = math.max(4.5, width * 1.65)
 		if CrosshairDotOutline then
 			CrosshairDotOutline.Visible = dotEnabled and outlineEnabled
 			if dotEnabled and outlineEnabled then
-				CrosshairDotOutline.Position = originPos
-				CrosshairDotOutline.Radius = math.max(2.5, width * 0.8 + 1.5)
-				CrosshairDotOutline.Color = Color3.new(0, 0, 0)
+				CrosshairDotOutline.Position, CrosshairDotOutline.Radius, CrosshairDotOutline.Color = originPos, dotRadius + (outThick * 0.8), outCol
 			end
 		end
 		if CrosshairDotMain then
 			CrosshairDotMain.Visible = dotEnabled == true
 			if dotEnabled then
-				CrosshairDotMain.Position = originPos
-				CrosshairDotMain.Radius = math.max(1.5, width * 0.7)
-				CrosshairDotMain.Color = dotColor
+				CrosshairDotMain.Position, CrosshairDotMain.Radius, CrosshairDotMain.Color = originPos, dotRadius, dotColor
 			end
 		end
 
@@ -4389,28 +4660,31 @@ local function Launch()
 		local viewport = cam.ViewportSize
 		local center = Vector2.new(viewport.X * 0.5, viewport.Y * 0.5)
 		local mouseLoc = UserInputService:GetMouseLocation()
-		local aimbotRef = GetFovCenterForMode(cam, GetOpt("AimbotMode", "Camera"))
+		local aimbotMode = GetAimbotSyncMode()
+		local aimbotRef = GetFovCenterForMode(cam, aimbotMode)
 		local silentRef = GetFovCenterForMode(cam, GetOpt("SilentFovOrigin", "Camera"))
 		local crosshairOriginMode = (Library.Options.CrosshairOrigin and Library.Options.CrosshairOrigin.Value) or "Mouse"
-		local crosshairRef = (crosshairOriginMode == "Center") and center or ((mouseLoc.X > 0 or mouseLoc.Y > 0) and mouseLoc or center)
+		local crosshairRef = (IsMobile or crosshairOriginMode == "Center") and center or ((mouseLoc.X > 0 or mouseLoc.Y > 0) and mouseLoc or center)
 		local fovRadius = (Library.Options.AimbotFovRadius and Library.Options.AimbotFovRadius.Value) or 140
 		local fovSegments = (Library.Options.AimbotFovSegments and Library.Options.AimbotFovSegments.Value) or 32
 		local outlineEnabled = Library.Toggles.EspOutline and Library.Toggles.EspOutline.Value or false
+		local outCol = GetOutlineColor()
+		local outThick = GetOutlineThickness()
 
 		UpdateCrosshair(dt, crosshairRef, outlineEnabled)
 
 		UpdateFovDisplay(
 			Library.Toggles.AimbotEnabled and Library.Toggles.AimbotEnabled.Value and Library.Toggles.AimbotShowFov and Library.Toggles.AimbotShowFov.Value == true,
 			aimbotRef, fovRadius, fovSegments,
-			(Library.Options.AimbotFovColor and Library.Options.AimbotFovColor.Value) or Color3.new(1, 1, 1),
-			outlineEnabled, IsToggleOn("AimbotFillFov"), GetOpt("AimbotFillColor", Color3.fromRGB(129, 74, 160))
+			(Library.Options.AimbotFovColor and Library.Options.AimbotFovColor.Value) or DEFAULT_ACCENT,
+			outlineEnabled, IsToggleOn("AimbotFillFov"), GetOpt("AimbotFillColor", SECONDARY_PURPLE)
 		)
 
 		UpdateSilentFovDisplay(
 			IsToggleOn("SilentEnabled") and IsToggleOn("SilentShowFov"),
 			silentRef, tonumber(GetOpt("SilentFovRadius", 140)) or 140, tonumber(GetOpt("SilentFovSegments", 32)) or 32,
-			GetOpt("SilentFovColor", Color3.new(1, 1, 1)),
-			outlineEnabled, IsToggleOn("SilentFillFov"), GetOpt("SilentFillColor", Color3.fromRGB(129, 74, 160))
+			GetOpt("SilentFovColor", DEFAULT_ACCENT),
+			outlineEnabled, IsToggleOn("SilentFillFov"), GetOpt("SilentFillColor", SECONDARY_PURPLE)
 		)
 
 		pcall(UpdateAutoFire)
@@ -4422,9 +4696,8 @@ local function Launch()
 				local predTime = (((Library.Options.AimbotPrediction and Library.Options.AimbotPrediction.Value) or 0) / 100) * 0.25
 				local aimPos = currentAimTarget.Position + (currentAimTarget.AssemblyLinearVelocity * predTime)
 				local smooth = (Library.Options.AimbotSmooth and Library.Options.AimbotSmooth.Value) or 0
-				local mode = (Library.Options.AimbotMode and Library.Options.AimbotMode.Value) or "Camera"
 
-				if mode == "Mouse" then
+				if aimbotMode == "Mouse" and not IsMobile then
 					local screenTarget, onScreen = cam:WorldToViewportPoint(aimPos)
 					if onScreen and screenTarget.Z > 0 then
 						local delta = (Vector2.new(screenTarget.X, screenTarget.Y) - mouseLoc) / math.max(1, smooth)
@@ -4439,25 +4712,29 @@ local function Launch()
 
 		UpdateSnaplinePair(
 			SnaplineAimbotMain, SnaplineAimbotOutline, IsToggleOn("SnaplineAimbot"), aimbotRef, currentAimTarget, cam,
-			GetOpt("SnaplineAimbotColor", Color3.fromRGB(255, 255, 255)), outlineEnabled
+			GetOpt("SnaplineAimbotColor", DEFAULT_ACCENT), outlineEnabled
 		)
 		UpdateSnaplinePair(
 			SnaplineSilentMain, SnaplineSilentOutline, IsToggleOn("SnaplineSilent"), silentRef,
 			IsToggleOn("SilentEnabled") and GetSilentTarget() or nil, cam,
-			GetOpt("SnaplineSilentColor", Color3.fromRGB(129, 74, 160)), outlineEnabled
+			GetOpt("SnaplineSilentColor", DEFAULT_ACCENT), outlineEnabled
 		)
 
 		if not AnyEspActive() then
-			for plr, entry in pairs(RT.VisualObjects) do
-				HideVisual(entry)
-				RemoveChamsForPlayer(plr)
+			local now = os.clock()
+			if (now - RT.LastVisualSweep) >= 0.25 then
+				RT.LastVisualSweep = now
+				for plr, entry in pairs(RT.VisualObjects) do
+					HideVisual(entry)
+					RemoveChamsForPlayer(plr)
+				end
 			end
 			return
 		end
 
 		local targetPlayer = FindTargetPlayer(cam, viewport)
 		local teamColorEnabled = Library.Toggles.EspTeamColor and Library.Toggles.EspTeamColor.Value or false
-		local targetColor = (Library.Options.EspTargetColor and Library.Options.EspTargetColor.Value) or Color3.fromRGB(255, 0, 0)
+		local targetColor = (Library.Options.EspTargetColor and Library.Options.EspTargetColor.Value) or RED_COLOR
 
 		for _, plr in ipairs(Players:GetPlayers()) do
 			local char = plr.Character
@@ -4480,7 +4757,7 @@ local function Launch()
 				end
 
 				if Library.Toggles.EspChams and Library.Toggles.EspChams.Value then
-					ApplyChamsForChar(plr, char, ResolveColor("EspChamsColor", Color3.fromRGB(255, 255, 255)), (Library.Options.EspChamsType and Library.Options.EspChamsType.Value) or "Cleanest", outlineEnabled)
+					ApplyChamsForChar(plr, char, ResolveColor("EspChamsColor", DEFAULT_ACCENT), (Library.Options.EspChamsType and Library.Options.EspChamsType.Value) or "Cleanest", outlineEnabled)
 				else
 					RemoveChamsForPlayer(plr)
 				end
@@ -4489,7 +4766,7 @@ local function Launch()
 				local distStuds = math.floor((cam.CFrame.Position - root.Position).Magnitude + 0.5)
 
 				if Library.Toggles.EspOofArrow and Library.Toggles.EspOofArrow.Value and (not onScreen or rootPos.Z <= 0) then
-					local oofColor = ResolveColor("EspOofArrowColor", Color3.fromRGB(255, 255, 255))
+					local oofColor = ResolveColor("EspOofArrowColor", DEFAULT_ACCENT)
 					local rel = cam.CFrame:PointToObjectSpace(root.Position)
 					local angle = math.atan2(rel.Y, rel.X)
 					local rad = math.min(viewport.X, viewport.Y) * 0.34
@@ -4501,7 +4778,8 @@ local function Launch()
 					if d.OofArrowOutline then
 						d.OofArrowOutline.Visible = outlineEnabled
 						if outlineEnabled then
-							d.OofArrowOutline.PointA, d.OofArrowOutline.PointB, d.OofArrowOutline.PointC, d.OofArrowOutline.Color = p1, p2, p3, Color3.new(0, 0, 0)
+							d.OofArrowOutline.Thickness = outThick + 1
+							d.OofArrowOutline.PointA, d.OofArrowOutline.PointB, d.OofArrowOutline.PointC, d.OofArrowOutline.Color = p1, p2, p3, outCol
 						end
 					end
 					if d.OofArrow then
@@ -4537,7 +4815,7 @@ local function Launch()
 					local boxY = math.floor(topScreen.Y)
 
 					if Library.Toggles.EspBox and Library.Toggles.EspBox.Value then
-						local boxColor = ResolveColor("EspBoxColor", Color3.new(1, 1, 1))
+						local boxColor = ResolveColor("EspBoxColor", DEFAULT_ACCENT)
 						if ((Library.Options.EspBoxType and Library.Options.EspBoxType.Value) or "2D") == "Corner" then
 							if d.BoxMain then d.BoxMain.Visible = false end
 							if d.BoxOutline then d.BoxOutline.Visible = false end
@@ -4547,7 +4825,8 @@ local function Launch()
 							if d.BoxOutline then
 								d.BoxOutline.Visible = outlineEnabled
 								if outlineEnabled then
-									d.BoxOutline.Position, d.BoxOutline.Size, d.BoxOutline.Color = Vector2.new(boxX, boxY), Vector2.new(boxW, boxH), Color3.new(0, 0, 0)
+									d.BoxOutline.Thickness = outThick + 1.5
+									d.BoxOutline.Position, d.BoxOutline.Size, d.BoxOutline.Color = Vector2.new(boxX, boxY), Vector2.new(boxW, boxH), outCol
 								end
 							end
 							if d.BoxMain then
@@ -4562,12 +4841,12 @@ local function Launch()
 
 					if Library.Toggles.EspHealthBar and Library.Toggles.EspHealthBar.Value then
 						local ratio = math.clamp(hum.Health / math.max(1, hum.MaxHealth), 0, 1)
-						local maxCol = (Library.Options.EspHealthMaxColor and Library.Options.EspHealthMaxColor.Value) or Color3.fromRGB(41, 255, 0)
-						local lowCol = (Library.Options.EspHealthLowColor and Library.Options.EspHealthLowColor.Value) or Color3.fromRGB(255, 0, 0)
+						local maxCol = (Library.Options.EspHealthMaxColor and Library.Options.EspHealthMaxColor.Value) or DEFAULT_ACCENT
+						local lowCol = (Library.Options.EspHealthLowColor and Library.Options.EspHealthLowColor.Value) or SECONDARY_PURPLE
 						local barX = boxX - 6
 						local fillH = math.max(1, math.floor(boxH * ratio))
 						if d.HealthOutline then
-							d.HealthOutline.Visible, d.HealthOutline.Position, d.HealthOutline.Size, d.HealthOutline.Color = true, Vector2.new(barX - 1, boxY - 1), Vector2.new(5, boxH + 2), Color3.new(0, 0, 0)
+							d.HealthOutline.Visible, d.HealthOutline.Position, d.HealthOutline.Size, d.HealthOutline.Color = true, Vector2.new(barX - 1, boxY - 1), Vector2.new(5, boxH + 2), outlineEnabled and outCol or Color3.new(0, 0, 0)
 						end
 						if d.HealthFill then
 							d.HealthFill.Visible, d.HealthFill.Position, d.HealthFill.Size, d.HealthFill.Color = true, Vector2.new(barX, boxY + (boxH - fillH)), Vector2.new(3, fillH), isTarget and targetColor or lowCol:Lerp(maxCol, ratio)
@@ -4578,7 +4857,7 @@ local function Launch()
 					end
 
 					if Library.Toggles.EspSkeleton and Library.Toggles.EspSkeleton.Value then
-						local skelColor = ResolveColor("EspSkeletonColor", Color3.new(1, 1, 1))
+						local skelColor = ResolveColor("EspSkeletonColor", DEFAULT_ACCENT)
 						local pairsList = GetSkeletonPairs(char)
 						for idx, line in ipairs(entry.Skeleton) do
 							local pair = pairsList[idx]
@@ -4603,15 +4882,16 @@ local function Launch()
 					if Library.Toggles.EspHeadDot and Library.Toggles.EspHeadDot.Value and head and head:IsA("BasePart") then
 						local hScreen, hVis = cam:WorldToViewportPoint(head.Position)
 						if hVis and hScreen.Z > 0 then
-							local dotRadius = math.clamp(boxW * 0.14, 2.5, 7)
+							local dotRadius = math.clamp(boxW * 0.22, 4.5, 11.5)
 							if d.HeadDotOutline then
 								d.HeadDotOutline.Visible = outlineEnabled
 								if outlineEnabled then
-									d.HeadDotOutline.Position, d.HeadDotOutline.Radius, d.HeadDotOutline.Color = Vector2.new(hScreen.X, hScreen.Y), dotRadius + 1.5, Color3.new(0, 0, 0)
+									d.HeadDotOutline.Thickness = outThick
+									d.HeadDotOutline.Position, d.HeadDotOutline.Radius, d.HeadDotOutline.Color = Vector2.new(hScreen.X, hScreen.Y), dotRadius + (outThick * 0.8), outCol
 								end
 							end
 							if d.HeadDot then
-								d.HeadDot.Visible, d.HeadDot.Position, d.HeadDot.Radius, d.HeadDot.Color = true, Vector2.new(hScreen.X, hScreen.Y), dotRadius, ResolveColor("EspHeadDotColor", Color3.fromRGB(255, 255, 255))
+								d.HeadDot.Visible, d.HeadDot.Position, d.HeadDot.Radius, d.HeadDot.Color = true, Vector2.new(hScreen.X, hScreen.Y), dotRadius, ResolveColor("EspHeadDotColor", DEFAULT_ACCENT)
 							end
 						else
 							if d.HeadDot then d.HeadDot.Visible = false end
@@ -4626,14 +4906,17 @@ local function Launch()
 						local tType = (Library.Options.EspTracersType and Library.Options.EspTracersType.Value) or "Mouse"
 						local origin = (tType == "Top") and Vector2.new(viewport.X * 0.5, 0)
 							or (tType == "Middle") and Vector2.new(viewport.X * 0.5, viewport.Y * 0.5)
-							or (tType == "Mouse") and mouseLoc
+							or (not IsMobile and tType == "Mouse") and mouseLoc
 							or Vector2.new(viewport.X * 0.5, viewport.Y)
 						local dest = Vector2.new(boxX + boxW * 0.5, boxY + boxH)
-						local tColor = ResolveColor("EspTracersColor", Color3.new(1, 1, 1))
+						local tColor = ResolveColor("EspTracersColor", DEFAULT_ACCENT)
 
 						if d.TracerOutline then
 							d.TracerOutline.Visible = outlineEnabled
-							if outlineEnabled then d.TracerOutline.From, d.TracerOutline.To, d.TracerOutline.Color = origin, dest, Color3.new(0, 0, 0) end
+							if outlineEnabled then
+								d.TracerOutline.Thickness = outThick + 1.5
+								d.TracerOutline.From, d.TracerOutline.To, d.TracerOutline.Color = origin, dest, outCol
+							end
 						end
 						if d.TracerMain then
 							d.TracerMain.Visible, d.TracerMain.From, d.TracerMain.To, d.TracerMain.Color = true, origin, dest, tColor
@@ -4650,7 +4933,7 @@ local function Launch()
 							d.NameText.Visible = true
 							d.NameText.Text = plr.DisplayName ~= "" and plr.DisplayName or plr.Name
 							d.NameText.Position = Vector2.new(boxX + boxW * 0.5, boxY - 16)
-							d.NameText.Color = ResolveColor("EspNameColor", Color3.new(1, 1, 1))
+							d.NameText.Color = ResolveColor("EspNameColor", DEFAULT_ACCENT)
 						else
 							d.NameText.Visible = false
 						end
@@ -4658,7 +4941,7 @@ local function Launch()
 
 					if d.DistanceText then
 						if Library.Toggles.EspDistance and Library.Toggles.EspDistance.Value then
-							d.DistanceText.Visible, d.DistanceText.Text, d.DistanceText.Position, d.DistanceText.Color = true, tostring(distStuds) .. "m", Vector2.new(boxX + boxW * 0.5, bottomOffsetY), ResolveColor("EspDistanceColor", Color3.fromRGB(255, 255, 255))
+							d.DistanceText.Visible, d.DistanceText.Text, d.DistanceText.Position, d.DistanceText.Color = true, tostring(distStuds) .. "m", Vector2.new(boxX + boxW * 0.5, bottomOffsetY), ResolveColor("EspDistanceColor", DEFAULT_ACCENT)
 							bottomOffsetY += 14
 						else
 							d.DistanceText.Visible = false
@@ -4668,7 +4951,7 @@ local function Launch()
 					if d.ToolText then
 						local toolName = (Library.Toggles.EspTool and Library.Toggles.EspTool.Value) and GetEquippedToolName(char) or nil
 						if toolName then
-							d.ToolText.Visible, d.ToolText.Text, d.ToolText.Position, d.ToolText.Color = true, toolName, Vector2.new(boxX + boxW * 0.5, bottomOffsetY), ResolveColor("EspToolColor", Color3.fromRGB(255, 255, 255))
+							d.ToolText.Visible, d.ToolText.Text, d.ToolText.Position, d.ToolText.Color = true, toolName, Vector2.new(boxX + boxW * 0.5, bottomOffsetY), ResolveColor("EspToolColor", DEFAULT_ACCENT)
 						else
 							d.ToolText.Visible = false
 						end
@@ -4689,6 +4972,10 @@ local function Launch()
 		DestroySnaplines()
 		DestroyFovSegmented()
 		DestroySilentFovSegmented()
+		if RT.AntiSitConn then
+			RT.AntiSitConn:Disconnect()
+			RT.AntiSitConn = nil
+		end
 		if RT.AdminAlertSound then
 			pcall(function() RT.AdminAlertSound:Destroy() end)
 			RT.AdminAlertSound = nil
@@ -4721,6 +5008,7 @@ local function Launch()
 		if RT.CustomSky then RT.CustomSky:Destroy() RT.CustomSky = nil end
 		for _, sky in ipairs(RT.SavedSkies) do if sky then sky.Parent = Lighting end end
 		if Library.Toggles.WorldLowGFX and Library.Toggles.WorldLowGFX.Value then ToggleLowGFX(false) end
+		if RT.LowGfxConn then RT.LowGfxConn:Disconnect() RT.LowGfxConn = nil end
 		if RT.FovConn then RT.FovConn:Disconnect() RT.FovConn = nil end
 		if Library.Toggles.CustomFOV and Library.Toggles.CustomFOV.Value and workspace.CurrentCamera then
 			workspace.CurrentCamera.FieldOfView = RT.OrigFOV
