@@ -1,5 +1,3 @@
---[[ ACS · INF AMMO + NO RECOIL / NO SPREAD
-     Local, sin UI. Pegar y ejecutar. ]]
 
 if not game:IsLoaded() then game.Loaded:Wait() end
 
