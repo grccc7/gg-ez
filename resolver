@@ -1,0 +1,55 @@
+local RunService = game:GetService("RunService")
+
+RunService.Heartbeat:Connect(function()
+    pcall(function()
+        for i,v in pairs(game.Players:GetChildren()) do
+            if v.Name ~= game.Players.LocalPlayer.Name then
+                local hrp = v.Character.HumanoidRootPart
+                hrp.Velocity = Vector3.new(hrp.Velocity.X, 0, hrp.Velocity.Z)    
+                hrp.AssemblyLinearVelocity = Vector3.new(hrp.Velocity.X, 0, hrp.Velocity.Z)   
+            end
+        end
+    end)
+end)
+
+Recalculate = LPH_NO_VIRTUALIZE(function(Character)
+            local Pos = Character.HumanoidRootPart.Position
+            local Tick = tick()
+
+            task.wait(0.1)
+
+            local NewPos = Character.HumanoidRootPart.Position
+            local NewTick = tick()
+
+            local Delta = (Tick - NewTick)
+            local PositionDifference = (Pos - NewPos)
+            local Velocity = PositionDifference / Delta
+
+            Pos = NewPos
+            Tick = NewTick
+            return Velocity
+        end)
+
+local function GetMoveVelocity(Player)
+    if Player and Player.Character and Player.Character:FindFirstChildOfClass("Humanoid") and Player.Character:FindFirstChildOfClass("Humanoid").RootPart then
+       
+        local PlayerHumanoid = Player.Character:FindFirstChildOfClass("Humanoid")
+        local MoveVelocity = PlayerHumanoid:GetMoveVelocity()
+        return MoveVelocity
+    end
+    return Vector3.zero
+end
+
+local hrp
+local e = game:GetService("RunService")
+
+e.Heartbeat:Connect(function()
+    pcall(function()
+        for i,v in pairs(game.Players:GetChildren()) do
+            if v ~= game.Players.LocalPlayer  then
+                hrp = v.Character.HumanoidRootPart
+                hrp.Velocity = Vector3.new(hrp.Velocity.X, 0, hrp.Velocity.Z)
+            end
+        end
+    end)
+end)
