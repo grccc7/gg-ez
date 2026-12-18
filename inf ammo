@@ -1,0 +1,111 @@
+--[[ ACS · INF AMMO + NO RECOIL / NO SPREAD
+     Local, sin UI. Pegar y ejecutar. ]]
+
+if not game:IsLoaded() then game.Loaded:Wait() end
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local LocalPlayer = Players.LocalPlayer
+
+local VALUES = {
+    Ammo               = math.huge,
+    VRecoil            = Vector2.new(0, 0),
+    HRecoil            = Vector2.new(0, 0),
+    MinSpread          = 0,
+    MaxSpread          = 0,
+    RecoilPunch        = 0,
+    AimRecoilReduction = 0,
+}
+
+local hooked = {}
+
+local function findSettings(tool)
+    for _, d in ipairs(tool:GetDescendants()) do
+        if d:IsA("ModuleScript") then
+            local ok, m = pcall(require, d)
+            if ok and type(m) == "table" and rawget(m, "Ammo") ~= nil then
+                return m
+            end
+        end
+    end
+
+    local containers = {}
+    local cfg = ReplicatedStorage:FindFirstChild("Configurations")
+    local acs = ReplicatedStorage:FindFirstChild("ACS_Guns", true)
+    if cfg then table.insert(containers, cfg) end
+    if acs then table.insert(containers, acs) end
+    table.insert(containers, ReplicatedStorage)
+
+    for _, c in ipairs(containers) do
+        local cand = c:FindFirstChild(tool.Name, true)
+        if cand then
+            local mods = cand:IsA("ModuleScript") and {cand} or cand:GetDescendants()
+            for _, d in ipairs(mods) do
+                if d:IsA("ModuleScript") then
+                    local ok, m = pcall(require, d)
+                    if ok and type(m) == "table" and rawget(m, "Ammo") ~= nil then
+                        return m
+                    end
+                end
+            end
+        end
+    end
+end
+
+local function apply(tool)
+    if not tool:IsA("Tool") then return end
+
+    for prop, value in pairs(VALUES) do
+        pcall(function() tool:SetAttribute(prop, value) end)
+    end
+
+    local settings = findSettings(tool)
+    if settings then
+        for prop, value in pairs(VALUES) do
+            if settings[prop] ~= nil then
+                settings[prop] = value
+            end
+        end
+    end
+
+    if not hooked[tool] then
+        hooked[tool] = true
+        tool.AttributeChanged:Connect(function(attr)
+            if attr == "Ammo" then
+                local a = tool:GetAttribute("Ammo")
+                if type(a) == "number" and a < VALUES.Ammo then
+                    pcall(function() tool:SetAttribute("Ammo", VALUES.Ammo) end)
+                end
+            end
+        end)
+    end
+end
+
+local function scan()
+    local char = LocalPlayer.Character
+    if char then
+        for _, c in ipairs(char:GetChildren()) do
+            if c:IsA("Tool") then apply(c) end
+        end
+    end
+    local bp = LocalPlayer:FindFirstChildOfClass("Backpack")
+    if bp then
+        for _, c in ipairs(bp:GetChildren()) do
+            if c:IsA("Tool") then apply(c) end
+        end
+    end
+end
+
+LocalPlayer.CharacterAdded:Connect(function()
+    task.wait(1)
+    pcall(scan)
+end)
+
+task.spawn(function()
+    while true do
+        pcall(scan)
+        task.wait(0.25)
+    end
+end)
+
+pcall(scan)
